@@ -734,6 +734,12 @@
     font-family:inherit; font-size:12px; padding:6px 12px; border-radius: 999px; cursor:pointer;
   }
   .settings-drawer .backup-actions button:hover{ border-color: var(--red); color: var(--text); }
+  .settings-drawer .snap-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:7px 0; font-size:12.5px; color:var(--text-dim); }
+  .settings-drawer .snap-row button{
+    background:none; border:1px solid var(--border); color: var(--text-dim);
+    font-family:inherit; font-size:12px; padding:6px 12px; border-radius: 999px; cursor:pointer; white-space:nowrap;
+  }
+  .settings-drawer .snap-row button:hover{ border-color: var(--red); color: var(--text); }
 
 
   .settings-group-card{background:var(--bg-card-glass);border:1px solid var(--border-soft);border-radius:13px;padding:13px 14px;margin:10px 0;}
@@ -1604,6 +1610,12 @@
     <button class="update-banner-close" id="updateBannerClose" type="button" aria-label="بستن">✕</button>
   </div>
 
+  <div class="update-banner" id="backupBanner">
+    <span class="update-banner-text">💾 بیش از یک هفته از آخرین پشتیبان‌گیری گذشته است؛ اطلاعاتت فقط داخل همین مرورگر ذخیره می‌شود.</span>
+    <button class="btn small" id="backupBannerNow" type="button">پشتیبان بگیر</button>
+    <button class="btn small secondary" id="backupBannerLater" type="button">بعداً</button>
+  </div>
+
   <div class="quote-card">
     <div class="quote-mark">"</div>
     <div class="quote-text" id="quoteText">—</div>
@@ -1971,11 +1983,16 @@
 
     <div class="settings-drawer-section">
       <div class="settings-drawer-section-title">پشتیبان‌گیری</div>
+      <div style="font-size:12.5px; color:var(--text-dim); line-height:1.9; margin-bottom:12px;">اطلاعاتت فقط داخل همین مرورگر ذخیره می‌شود. با «خروجی پشتیبان» یک فایل از همه‌ی اطلاعاتت می‌گیری و با «بازیابی از فایل» (مثلاً روی دستگاه دیگر) برمی‌گردانی.</div>
       <div class="backup-actions">
         <button id="exportBtn" type="button">خروجی پشتیبان (JSON)</button>
         <button id="importBtn" type="button">بازیابی از فایل</button>
         <input type="file" id="importFile" accept="application/json" style="display:none">
       </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-dim); margin-top:12px; cursor:pointer;">
+        <input type="checkbox" id="backupReminderToggle" checked> یادآوری پشتیبان‌گیری (هر ۷ روز)
+      </label>
+      <div id="snapList"></div>
     </div>
 
     <div class="settings-drawer-section">
@@ -2079,6 +2096,27 @@
     </div>
     <button class="btn submit-btn" id="updateDownloadBtn" type="button">پشتیبان‌گیری و دانلود نسخه‌ی جدید</button>
     <button class="btn secondary" id="updateLaterBtn" type="button" style="display:block; margin:8px auto 0; width:100%;">بعداً</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="importModalOverlay">
+  <div class="modal-panel" style="max-width:520px;">
+    <div class="modal-header">
+      <div class="modal-title">📥 بازیابی از فایل پشتیبان</div>
+      <button class="modal-close" id="importModalClose" type="button">✕</button>
+    </div>
+    <div class="update-notes" id="importSummary" style="max-height:240px;"></div>
+    <label style="display:block; font-size:13px; line-height:1.9; margin-bottom:8px; cursor:pointer;">
+      <input type="radio" name="importMode" value="merge" checked> <b>ادغام (پیشنهادی)</b><br>
+      <span style="color:var(--text-dim); font-size:12.5px;">مواردِ فایل به اطلاعات فعلی اضافه می‌شود؛ چیزی حذف نمی‌شود. اگر یک مورد در هر دو بود، نسخه‌ی جدیدتر می‌ماند. تنظیمات و تمِ فعلی‌ات دست نمی‌خورد.</span>
+    </label>
+    <label style="display:block; font-size:13px; line-height:1.9; margin-bottom:12px; cursor:pointer;">
+      <input type="radio" name="importMode" value="replace"> <b>جایگزینی کامل</b><br>
+      <span style="color:var(--text-dim); font-size:12.5px;">هر بخشی که در فایل هست جای اطلاعات فعلی می‌نشیند (مثلاً برای انتقال به دستگاه جدید).</span>
+    </label>
+    <div class="recur-hint">پیش از هر بازیابی، خودکار یک نسخه‌ی ایمنی (داخل مرورگر) و یک فایل پشتیبان دانلود می‌شود. اگر در حین کار خطایی پیش بیاید، همه‌چیز دقیقاً به وضعیت قبلی برمی‌گردد.</div>
+    <button class="btn submit-btn" id="importConfirmBtn" type="button">شروع بازیابی</button>
+    <button class="btn secondary" id="importCancelBtn" type="button" style="display:block; margin:8px auto 0; width:100%;">انصراف</button>
   </div>
 </div>
 
@@ -2218,9 +2256,149 @@
       return JSON.parse(raw);
     }catch(e){ return fallback; }
   }
+  /* ================= لایه‌ی ایمنی داده (1.26.0) =================
+     اصل‌ها: هیچ داده‌ای حذف نمی‌شود؛ هر تغییر مخرب (درون‌ریزی/بازگردانی) فقط بعد از گرفتن نسخه‌ی ایمنی انجام می‌شود،
+     همه‌چیز اول اعتبارسنجی می‌شود و در صورت هر خطا دقیقاً به وضعیت قبلی برمی‌گردد. */
+  const SCHEMA_VERSION = 1;
+  const META_KEY = 'karooz.meta.v1';               // فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود
+  const BACKUP_META_KEY = 'karooz.backupMeta.v1';  // فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود
+  const SNAP_DB = 'karooz-safety', SNAP_STORE = 'snapshots', SNAP_KEEP = 3;
+  const RAW_KEYS = Object.values(KEYS).concat([OLD_TASKS_KEY]);
+
+  function captureRaw(){
+    const o = {};
+    RAW_KEYS.forEach(k => { try{ const v = localStorage.getItem(k); if(v !== null) o[k] = v; }catch(e){} });
+    return o;
+  }
+  // وضعیت دقیق ذخیره‌شده، پیش از هر تغییری که این نسخه روی داده‌ها انجام دهد
+  const bootRaw = captureRaw();
+
+  function showToast(text, sticky){
+    try{
+      if(!document.body) return;
+      let el = document.getElementById('karoozToast');
+      if(!el){
+        el = document.createElement('div');
+        el.id = 'karoozToast';
+        el.style.cssText = 'position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:99999; max-width:min(560px,92vw); padding:12px 16px; border-radius:12px; background:#7a1f2b; color:#fff; font-size:13px; line-height:1.9; box-shadow:0 8px 30px rgba(0,0,0,.45); cursor:pointer;';
+        el.addEventListener('click', () => { el.style.display = 'none'; });
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      if(!sticky) el._t = setTimeout(() => { el.style.display = 'none'; }, 8000);
+    }catch(e){}
+  }
+
+  /* ---- updatedAt: فقط افزودنی؛ هیچ فیلد موجودی تغییر نمی‌کند ---- */
+  const STAMP_KEYS = new Set([KEYS.tasks, KEYS.checklists, KEYS.ideas, KEYS.recurring]);
+  const _stampSigs = {};
+  let _stampPrimed = false;
+  function itemSig(o){ try{ const c = Object.assign({}, o); delete c.updatedAt; return JSON.stringify(c); }catch(e){ return ''; } }
+  function deriveStamp(it){
+    const c = it.completedAt || it.createdAt;
+    if(typeof c === 'number' && c > 0) return c;
+    const p = typeof c === 'string' ? Date.parse(c) : NaN;
+    return Number.isFinite(p) ? p : Date.now();
+  }
+  function stampItems(key, arr){
+    try{
+      if(!STAMP_KEYS.has(key) || !Array.isArray(arr)) return;
+      const prev = _stampSigs[key] || {};
+      const next = {};
+      const now = Date.now();
+      arr.forEach(it => {
+        if(!it || typeof it !== 'object' || it.id === undefined) return;
+        const sig = itemSig(it);
+        const old = prev[it.id];
+        if(old === undefined){
+          if(!(Number(it.updatedAt) > 0)) it.updatedAt = _stampPrimed ? now : deriveStamp(it);
+        }else if(old !== sig){
+          it.updatedAt = now;
+        }
+        next[it.id] = sig;
+      });
+      _stampSigs[key] = next;
+    }catch(e){ /* ثبت زمان هرگز نباید جلوی ذخیره را بگیرد */ }
+  }
+
+  let _lastSaveFailAt = 0;
+  function notifySaveFailure(){
+    const now = Date.now();
+    if(now - _lastSaveFailAt < 15000) return;
+    _lastSaveFailAt = now;
+    showToast('⚠️ ذخیره‌سازی ناموفق بود؛ حافظه‌ی مرورگر پر است و آخرین تغییر ذخیره نشد. همین حالا از تنظیمات «خروجی پشتیبان» بگیر و در صورت وجود، تصویر پس‌زمینه‌ی بزرگ را حذف کن.', true);
+  }
   function save(key, value){
-    try{ localStorage.setItem(key, JSON.stringify(value)); }
-    catch(e){ console.error('ذخیره‌سازی ناموفق بود', e); }
+    stampItems(key, value);
+    try{ localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch(e){ console.error('ذخیره‌سازی ناموفق بود', e); notifySaveFailure(); return false; }
+  }
+
+  /* ---- نسخه‌های ایمنی (IndexedDB، جدا از localStorage و حجم آن) ---- */
+  function idbOpen(){
+    return new Promise((resolve, reject) => {
+      try{
+        const r = indexedDB.open(SNAP_DB, 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore(SNAP_STORE, { keyPath: 'id' }); };
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      }catch(e){ reject(e); }
+    });
+  }
+  function idbDone(tx){ return new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); }); }
+  function rawCount(raw, key){ try{ const v = JSON.parse(raw[key] || 'null'); return Array.isArray(v) ? v.length : 0; }catch(e){ return 0; } }
+  async function snapshotSave(reason, raw){
+    const db = await idbOpen();
+    try{
+      const snap = {
+        id: Date.now(), at: new Date().toISOString(), reason, raw,
+        counts: { tasks: rawCount(raw, KEYS.tasks), checklists: rawCount(raw, KEYS.checklists), ideas: rawCount(raw, KEYS.ideas) }
+      };
+      const tx = db.transaction(SNAP_STORE, 'readwrite');
+      tx.objectStore(SNAP_STORE).put(snap);
+      await idbDone(tx);
+      const all = await snapshotListWith(db);
+      const extra = all.slice(SNAP_KEEP);
+      if(extra.length){
+        const tx2 = db.transaction(SNAP_STORE, 'readwrite');
+        extra.forEach(s => tx2.objectStore(SNAP_STORE).delete(s.id));
+        await idbDone(tx2);
+      }
+    } finally { db.close(); }
+  }
+  function snapshotListWith(db){
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(SNAP_STORE, 'readonly').objectStore(SNAP_STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.id - a.id));
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function snapshotList(){
+    const db = await idbOpen();
+    try{ return await snapshotListWith(db); } finally { db.close(); }
+  }
+
+  /* ---- نوشتن اتمیک: یا همه‌ی کلیدها نوشته می‌شوند یا دقیقاً وضعیت قبلی برمی‌گردد ---- */
+  function restoreRawState(raw){
+    RAW_KEYS.forEach(k => {
+      try{
+        if(raw[k] === undefined) localStorage.removeItem(k);
+        else localStorage.setItem(k, raw[k]);
+      }catch(e){ console.error('بازگرداندن کلید ناموفق بود', k, e); }
+    });
+  }
+  // outputs: { storageKey: jsonString }؛ در صورت هر خطا، وضعیت قبلی کامل برمی‌گردد و false برمی‌گردد
+  function writeStateAtomically(outputs, beforeRaw){
+    try{
+      Object.keys(outputs).forEach(k => localStorage.setItem(k, outputs[k]));
+      return true;
+    }catch(e){
+      console.error('نوشتن ناموفق بود؛ بازگردانی وضعیت قبلی', e);
+      restoreRawState(beforeRaw);
+      return false;
+    }
   }
 
   function uid(){
@@ -5493,10 +5671,21 @@
     const file = e.target.files[0];
     if(!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      theme.backgroundImage = reader.result;
+    reader.onload = async () => {
+      let dataUrl = String(reader.result);
+      // تصویر بزرگ حافظه‌ی مرورگر را پر می‌کند و ذخیره‌ی کارها را خراب می‌کند؛ پس در صورت نیاز کوچک‌تر می‌شود
+      if(dataUrl.length > 900000){
+        try{ dataUrl = await shrinkImage(dataUrl, 1920, 0.82); }catch(err){ /* همان اصل تصویر امتحان می‌شود */ }
+      }
+      const prev = theme.backgroundImage;
+      theme.backgroundImage = dataUrl;
+      if(!save(KEYS.theme, theme)){
+        theme.backgroundImage = prev;
+        applyBodyBackground();
+        alert('این تصویر خیلی بزرگ است و ذخیره نشد؛ تصویر قبلی و همه‌ی اطلاعاتت سر جایش است. تصویر کم‌حجم‌تری انتخاب کن.');
+        return;
+      }
       applyBodyBackground();
-      save(KEYS.theme, theme);
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -5507,95 +5696,372 @@
     save(KEYS.theme, theme);
   });
 
+  /* ---------------- Backup / Restore (1.26.0: ایمن، با ادغام و برگشت‌پذیر) ---------------- */
+  let backupMeta = load(BACKUP_META_KEY, {});
+  if(!backupMeta || typeof backupMeta !== 'object' || Array.isArray(backupMeta)) backupMeta = {};
+  function saveBackupMeta(){ save(BACKUP_META_KEY, backupMeta); }
+
+  function backupObject(){
+    return {
+      schemaVersion: SCHEMA_VERSION, appVersion: APP_VERSION,
+      tasks, projects, activities, categories, categoryColors, projectMeta, theme, notes, reportSettings,
+      overtime, leaves, absences, workSettings, checklists, ideas, clPalette, monthSummaries, recurring,
+      exportedAt: new Date().toISOString()
+    };
+  }
+  function shrinkImage(dataUrl, maxSide, quality){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try{
+          const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const out = c.toDataURL('image/jpeg', quality);
+          resolve(out.length < dataUrl.length ? out : dataUrl);
+        }catch(e){ reject(e); }
+      };
+      img.onerror = () => reject(new Error('image load failed'));
+      img.src = dataUrl;
+    });
+  }
   function downloadBackup(tag){
-    const backup = { tasks, projects, activities, categories, categoryColors, projectMeta, theme, notes, overtime, leaves, absences, workSettings, checklists, ideas, clPalette, monthSummaries, recurring, exportedAt: new Date().toISOString() };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(backupObject(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'karooz-backup-' + (tag ? tag + '-' : '') + new Date().toISOString().slice(0,10) + '.json';
     a.click();
     URL.revokeObjectURL(url);
+    backupMeta.lastBackupAt = Date.now();
+    saveBackupMeta();
+    renderBackupBanner();
   }
   document.getElementById('exportBtn').addEventListener('click', () => downloadBackup());
+
+  /* ---- اعتبارسنجی کامل فایل، پیش از دست زدن به هر داده‌ای ---- */
+  const IMPORT_ARRAY_OBJ = ['tasks', 'checklists', 'ideas', 'recurring'];
+  const IMPORT_ARRAY_STR = ['projects', 'activities', 'categories'];
+  const IMPORT_OBJ = ['categoryColors', 'projectMeta', 'notes', 'overtime', 'leaves', 'absences', 'monthSummaries', 'workSettings', 'reportSettings'];
+  const IMPORT_LABEL = { tasks: 'کار', checklists: 'چک‌لیست', ideas: 'ایده', recurring: 'کار تکرارشونده', projects: 'پروژه', activities: 'فعالیت', categories: 'دسته' };
+  const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+  function validateBackup(data){
+    if(!isPlainObj(data)) return { ok: false, message: 'فایل پشتیبان معتبر نیست.' };
+    if(data.schemaVersion !== undefined && (typeof data.schemaVersion !== 'number' || data.schemaVersion > SCHEMA_VERSION)){
+      return { ok: false, message: 'این فایل با نسخه‌ی جدیدتری از کاروز ساخته شده است. ابتدا کاروز را بروزرسانی کن.' };
+    }
+    const out = {}, warnings = [];
+    IMPORT_ARRAY_OBJ.forEach(k => {
+      if(data[k] === undefined) return;
+      if(!Array.isArray(data[k])){ warnings.push('«' + k + '» ساختار نامعتبر داشت و نادیده گرفته شد'); return; }
+      const items = data[k].filter(isPlainObj);
+      const bad = data[k].length - items.length;
+      if(bad) warnings.push(bad + ' مورد نامعتبر از «' + (IMPORT_LABEL[k] || k) + '» نادیده گرفته شد');
+      items.forEach(it => { if(it.id === undefined || it.id === null || it.id === '') it.id = uid(); });
+      out[k] = items;
+    });
+    IMPORT_ARRAY_STR.forEach(k => {
+      if(data[k] === undefined) return;
+      if(!Array.isArray(data[k])){ warnings.push('«' + k + '» ساختار نامعتبر داشت و نادیده گرفته شد'); return; }
+      out[k] = data[k].filter(x => typeof x === 'string');
+    });
+    IMPORT_OBJ.forEach(k => {
+      if(data[k] === undefined) return;
+      if(!isPlainObj(data[k])){ warnings.push('«' + k + '» ساختار نامعتبر داشت و نادیده گرفته شد'); return; }
+      out[k] = data[k];
+    });
+    if(data.theme !== undefined){
+      const th = data.theme;
+      if(isPlainObj(th) && ((th.dark && th.light) || th.bg)) out.theme = th;
+      else warnings.push('«تم» ساختار نامعتبر داشت و نادیده گرفته شد');
+    }
+    if(data.clPalette !== undefined){
+      if(validPalette(data.clPalette)) out.clPalette = data.clPalette;
+      else warnings.push('«پالت چک‌لیست» نامعتبر بود و نادیده گرفته شد');
+    }
+    if(!Object.keys(out).length) return { ok: false, message: 'این فایل، پشتیبان کاروز نیست یا داده‌ای در آن پیدا نشد.' };
+    return { ok: true, data: out, warnings, exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '' };
+  }
+
+  /* ---- ادغام: هیچ‌چیز حذف نمی‌شود؛ هر چه فقط در یکی از دو طرف هست می‌ماند ---- */
+  const stampOf = x => Number(x && x.updatedAt) || 0;
+  const createdTs = x => { const c = x && x.createdAt; return typeof c === 'number' ? c : (Date.parse(c) || 0); };
+  function mergeRecurringPair(winner, other){
+    const m = Object.assign({}, winner);
+    m.generated = Array.from(new Set([].concat(Array.isArray(winner.generated) ? winner.generated : [], Array.isArray(other.generated) ? other.generated : [])));
+    return m;
+  }
+  function mergeById(label, cur, inc, stats){
+    const keep = cur.slice();
+    const idx = new Map();
+    keep.forEach((it, i) => { if(it && it.id !== undefined) idx.set(it.id, i); });
+    inc.forEach(it => {
+      if(!idx.has(it.id)){
+        stats.added[label] = (stats.added[label] || 0) + 1;
+        if(label === 'checklists' || label === 'ideas'){
+          // جدیدترین‌ها بالاتر؛ ترتیب فعلی آیتم‌های خودِ کاربر دست‌نخورده می‌ماند
+          let pos = keep.findIndex(x => createdTs(x) < createdTs(it));
+          if(pos < 0) pos = keep.length;
+          keep.splice(pos, 0, it);
+          idx.clear(); keep.forEach((x, i) => { if(x && x.id !== undefined) idx.set(x.id, i); });
+        }else{
+          keep.push(it); idx.set(it.id, keep.length - 1);
+        }
+        return;
+      }
+      const i = idx.get(it.id), local = keep[i];
+      const incomingWins = stampOf(it) > stampOf(local);
+      if(incomingWins) stats.updated[label] = (stats.updated[label] || 0) + 1;
+      if(label === 'recurring') keep[i] = incomingWins ? mergeRecurringPair(it, local) : mergeRecurringPair(local, it);
+      else if(incomingWins) keep[i] = it;
+    });
+    return keep;
+  }
+  function mergeObjects(key, cur, inc, stats){
+    const out = Object.assign({}, cur);
+    Object.keys(inc).forEach(k => {
+      if(!(k in out)){ out[k] = inc[k]; stats.addedKeys[key] = (stats.addedKeys[key] || 0) + 1; return; }
+      const a = out[k], b = inc[k];
+      if(key === 'notes'){
+        if(stampOf(b) > stampOf(a)) out[k] = b;
+      }else if(key === 'leaves'){
+        const u = Array.from(new Set([].concat(a || [], b || [])));
+        out[k] = (!Array.isArray(a) && u.length === 1) ? a : u;
+      }else if((a === '' || a === null || a === undefined) && b !== '' && b !== null && b !== undefined){
+        out[k] = b;
+      }
+    });
+    return out;
+  }
+
+  function currentState(){
+    return { tasks, projects, activities, categories, categoryColors, projectMeta, theme, notes, reportSettings,
+             overtime, leaves, absences, workSettings, checklists, ideas, clPalette, monthSummaries, recurring };
+  }
+  // خروجی: { outputs: {کلید ذخیره‌سازی: رشته‌ی JSON}, stats } — هیچ داده‌ی زنده‌ای تغییر نمی‌کند
+  function computeImport(mode, inc){
+    const cur = JSON.parse(JSON.stringify(currentState()));
+    const outputs = {};
+    const stats = { added: {}, updated: {}, addedKeys: {}, before: {}, after: {} };
+    IMPORT_ARRAY_OBJ.concat(IMPORT_ARRAY_STR).forEach(k => { stats.before[k] = (cur[k] || []).length; });
+    Object.keys(inc).forEach(k => {
+      let next;
+      if(mode === 'replace'){
+        next = (k === 'workSettings') ? Object.assign({}, cur.workSettings, inc.workSettings) : inc[k];
+      }else if(IMPORT_ARRAY_OBJ.indexOf(k) >= 0){
+        next = mergeById(k, cur[k] || [], inc[k], stats);
+      }else if(IMPORT_ARRAY_STR.indexOf(k) >= 0){
+        next = Array.from(new Set((cur[k] || []).concat(inc[k])));
+        stats.added[k] = next.length - (cur[k] || []).length;
+      }else if(k === 'workSettings' || k === 'theme' || k === 'clPalette'){
+        return; // در حالت ادغام، تنظیمات فعلی خودت دست‌نخورده می‌ماند
+      }else if(k === 'reportSettings'){
+        next = Object.assign({}, cur.reportSettings);
+        Object.keys(inc.reportSettings).forEach(f => { if(!next[f] && inc.reportSettings[f]) next[f] = inc.reportSettings[f]; });
+      }else{
+        next = mergeObjects(k, cur[k] || {}, inc[k], stats);
+      }
+      outputs[KEYS[k]] = JSON.stringify(next);
+      if(Array.isArray(next)) stats.after[k] = next.length;
+    });
+    return { outputs, stats };
+  }
+
+  /* ---- پنجره‌ی تأیید درون‌ریزی ---- */
+  let pendingImport = null;
+  function importSummaryText(v, mode){
+    const lines = [];
+    const inc = v.data;
+    if(v.exportedAt){
+      const d = new Date(v.exportedAt);
+      if(!isNaN(d)) lines.push('تاریخ ساخت فایل: ' + d.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }));
+    }
+    const fileParts = [];
+    IMPORT_ARRAY_OBJ.concat(IMPORT_ARRAY_STR).forEach(k => { if(inc[k]) fileParts.push(toFa(inc[k].length) + ' ' + IMPORT_LABEL[k]); });
+    lines.push('محتوای فایل: ' + (fileParts.join('، ') || '—'));
+    const { stats } = computeImport(mode, inc);
+    if(mode === 'merge'){
+      const add = Object.keys(stats.added).filter(k => stats.added[k] > 0).map(k => toFa(stats.added[k]) + ' ' + IMPORT_LABEL[k] + ' جدید');
+      const upd = Object.keys(stats.updated).filter(k => stats.updated[k] > 0).map(k => toFa(stats.updated[k]) + ' ' + IMPORT_LABEL[k] + ' (نسخه‌ی جدیدتر از فایل)');
+      lines.push('نتیجه‌ی ادغام: ' + (add.concat(upd).join('، ') || 'چیز جدیدی برای اضافه کردن نبود'));
+      lines.push('✅ هیچ چیزی از اطلاعات فعلی‌ات حذف نمی‌شود.');
+    }else{
+      const lost = [];
+      ['tasks', 'checklists', 'ideas', 'recurring', 'projects', 'activities', 'categories'].forEach(k => {
+        if(stats.after[k] !== undefined && stats.after[k] < stats.before[k]) lost.push(toFa(stats.before[k] - stats.after[k]) + ' ' + IMPORT_LABEL[k]);
+      });
+      lines.push('جایگزینی کامل: داده‌های فعلی هر بخشی که در فایل هست با محتوای فایل عوض می‌شود.');
+      if(lost.length) lines.push('⚠️ این موارد که الان داری ولی در فایل نیستند از برنامه کنار می‌روند: ' + lost.join('، ') + ' (نسخه‌ی ایمنی گرفته می‌شود و قابل بازگشت است)');
+    }
+    if(v.warnings.length) lines.push('نکته: ' + v.warnings.join('؛ '));
+    return lines.join('\n');
+  }
+  function selectedImportMode(){ const r = document.querySelector('input[name="importMode"]:checked'); return r ? r.value : 'merge'; }
+  function refreshImportSummary(){ if(pendingImport) document.getElementById('importSummary').textContent = importSummaryText(pendingImport, selectedImportMode()); }
+  function openImportModal(v){
+    pendingImport = v;
+    document.querySelector('input[name="importMode"][value="merge"]').checked = true;
+    document.getElementById('importConfirmBtn').disabled = false;
+    document.getElementById('importConfirmBtn').textContent = 'شروع بازیابی';
+    refreshImportSummary();
+    document.getElementById('importModalOverlay').classList.add('open');
+  }
+  function closeImportModal(){ pendingImport = null; document.getElementById('importModalOverlay').classList.remove('open'); }
+  document.querySelectorAll('input[name="importMode"]').forEach(r => r.addEventListener('change', refreshImportSummary));
+  document.getElementById('importModalClose').addEventListener('click', closeImportModal);
+  document.getElementById('importCancelBtn').addEventListener('click', closeImportModal);
+  document.getElementById('importModalOverlay').addEventListener('click', (e) => { if(e.target.id === 'importModalOverlay') closeImportModal(); });
+
+  function reloadSoon(){ setTimeout(() => location.reload(), 700); }
+
+  document.getElementById('importConfirmBtn').addEventListener('click', async () => {
+    if(!pendingImport) return;
+    const btn = document.getElementById('importConfirmBtn');
+    const mode = selectedImportMode();
+    const v = pendingImport;
+    if(mode === 'replace' && !confirm('جایگزینی کامل: مطمئنی؟ (قبلش نسخه‌ی ایمنی گرفته می‌شود و می‌توانی برگردی.)')) return;
+    btn.disabled = true;
+    btn.textContent = 'در حال گرفتن نسخه‌ی ایمنی…';
+    const beforeRaw = captureRaw();
+    let snapOk = true;
+    try{ await snapshotSave('before-import', beforeRaw); }catch(e){ snapOk = false; console.error('snapshot failed', e); }
+    try{ downloadBackup('before-import'); }catch(e){ console.error('backup download failed', e); }
+    if(!snapOk && !confirm('نسخه‌ی ایمنی داخل مرورگر گرفته نشد (فقط فایل پشتیبانِ دانلودشده وجود دارد). ادامه بدهیم؟')){
+      btn.disabled = false; btn.textContent = 'شروع بازیابی'; return;
+    }
+    let result;
+    try{ result = computeImport(mode, v.data); }catch(e){ result = null; console.error(e); }
+    if(!result){
+      alert('خطا در آماده‌سازی داده‌ها؛ هیچ تغییری اعمال نشد.');
+      btn.disabled = false; btn.textContent = 'شروع بازیابی'; return;
+    }
+    if(!writeStateAtomically(result.outputs, beforeRaw)){
+      alert('ذخیره‌سازی ناموفق بود (احتمالاً حافظه‌ی مرورگر پر است). هیچ تغییری اعمال نشد و اطلاعات قبلی‌ات سر جایش است.');
+      btn.disabled = false; btn.textContent = 'شروع بازیابی'; return;
+    }
+    alert('بازیابی با موفقیت انجام شد. صفحه دوباره بارگذاری می‌شود.');
+    reloadSoon();
+  });
 
   document.getElementById('importBtn').addEventListener('click', () => {
     document.getElementById('importFile').click();
   });
   document.getElementById('importFile').addEventListener('change', (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if(!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try{
-        const data = JSON.parse(reader.result);
-        if(Array.isArray(data.tasks)) tasks = data.tasks;
-        if(Array.isArray(data.projects)) projects = data.projects;
-    if(Array.isArray(data.activities)) activities = data.activities;
-        if(Array.isArray(data.categories)) categories = data.categories;
-        if(data.categoryColors && typeof data.categoryColors === 'object') categoryColors = data.categoryColors;
-        if(data.projectMeta && typeof data.projectMeta === 'object') projectMeta = data.projectMeta;
-        if(data.notes && typeof data.notes === 'object') notes = data.notes;
-        if(data.overtime && typeof data.overtime === 'object') overtime = data.overtime;
-        if(data.leaves && typeof data.leaves === 'object') leaves = data.leaves;
-        if(data.absences && typeof data.absences === 'object') absences = data.absences;
-        if(data.workSettings && typeof data.workSettings === 'object') workSettings = Object.assign({}, workSettings, data.workSettings);
-        if(Array.isArray(data.checklists)) checklists = data.checklists;
-        if(Array.isArray(data.ideas)) ideas = data.ideas;
-        if(Array.isArray(data.recurring)) recurring = data.recurring;
-        if(validPalette(data.clPalette)) clPalette = data.clPalette;
-        if(data.monthSummaries && typeof data.monthSummaries === 'object' && !Array.isArray(data.monthSummaries)) monthSummaries = data.monthSummaries;
-        if(data.theme && typeof data.theme === 'object'){
-          if(data.theme.dark && data.theme.light){
-            theme = {
-              mode: data.theme.mode || 'dark',
-              glassBlur: data.theme.glassBlur !== undefined ? data.theme.glassBlur : 14,
-              backgroundImage: data.theme.backgroundImage || null,
-              dark: Object.assign({}, DEFAULT_THEME_DARK, data.theme.dark),
-              light: Object.assign({}, DEFAULT_THEME_LIGHT, data.theme.light)
-            };
-          }else if(data.theme.bg){
-            theme = {
-              mode: 'dark', glassBlur: 14, backgroundImage: null,
-              dark: Object.assign({}, DEFAULT_THEME_DARK, data.theme),
-              light: Object.assign({}, DEFAULT_THEME_LIGHT)
-            };
-          }
-        }
-        tasks.forEach(t => {
-          if(t.categories === undefined){ t.categories = t.category ? [t.category] : []; }
-        });
-        save(KEYS.tasks, tasks);
-        save(KEYS.projects, projects);
-        save(KEYS.activities, activities);
-        save(KEYS.categories, categories);
-        save(KEYS.categoryColors, categoryColors);
-        save(KEYS.projectMeta, projectMeta);
-        save(KEYS.notes, notes);
-        save(KEYS.overtime, overtime);
-        save(KEYS.leaves, leaves);
-        save(KEYS.absences, absences);
-        OT_BASE=workSettings.overtimeEnabled?workSettings.workEnd:16;
-        save(KEYS.workSettings, workSettings);
-        syncWorkSettingsUI();
-        save(KEYS.checklists, checklists);
-        save(KEYS.ideas, ideas);
-        save(KEYS.recurring, recurring);
-        save(KEYS.clPalette, clPalette);
-        save(KEYS.monthSummaries, monthSummaries);
-        save(KEYS.theme, theme);
-        applyTheme();
-        syncThemeInputs();
-        renderClPaletteEditor();
-        renderAll();
-        alert('بازیابی با موفقیت انجام شد.');
-      }catch(err){
-        alert('فایل پشتیبان معتبر نیست.');
-      }
+      let data;
+      try{ data = JSON.parse(reader.result); }
+      catch(err){ alert('فایل پشتیبان معتبر نیست (JSON خراب است). هیچ تغییری اعمال نشد.'); return; }
+      const v = validateBackup(data);
+      if(!v.ok){ alert(v.message + ' هیچ تغییری اعمال نشد.'); return; }
+      openImportModal(v);
     };
+    reader.onerror = () => alert('خواندن فایل ناموفق بود. هیچ تغییری اعمال نشد.');
     reader.readAsText(file);
-    e.target.value = '';
   });
+
+  /* ---- نسخه‌های ایمنی خودکار: فهرست و بازگردانی ---- */
+  const SNAP_REASON = { 'before-import': 'پیش از بازیابی از فایل', 'before-restore': 'پیش از بازگردانی نسخه‌ی ایمنی' };
+  function snapReasonLabel(r){
+    if(SNAP_REASON[r]) return SNAP_REASON[r];
+    if(String(r).indexOf('before-upgrade-') === 0) return 'پیش از ارتقا به ' + String(r).slice(15);
+    return String(r);
+  }
+  async function renderSnapshots(){
+    const host = document.getElementById('snapList');
+    if(!host) return;
+    host.textContent = '';
+    let list = [];
+    try{ list = await snapshotList(); }catch(e){ return; }
+    if(!list.length) return;
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:12.5px; font-weight:700; color:var(--gold); margin:18px 0 6px;';
+    title.textContent = 'بازگشت به نسخه‌ی قبلی اطلاعات';
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12.5px; color:var(--text-dim); line-height:1.9; margin-bottom:6px;';
+    hint.textContent = 'پیش از هر بازیابی یا ارتقا، خودکار از اطلاعاتت یک نسخه‌ی ایمنی گرفته می‌شود. اگر نتیجه را نخواستی، می‌توانی به یکی از این نسخه‌ها برگردی (آخرین ' + toFa(SNAP_KEEP) + ' مورد):';
+    host.appendChild(title); host.appendChild(hint);
+    list.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'snap-row';
+      const t = document.createElement('span');
+      t.textContent = new Date(s.at).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }) + ' — ' + snapReasonLabel(s.reason) + ' — ' + toFa((s.counts && s.counts.tasks) || 0) + ' کار';
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'برگرد به این نسخه';
+      b.addEventListener('click', () => restoreSnapshot(s.id));
+      row.appendChild(t); row.appendChild(b);
+      host.appendChild(row);
+    });
+  }
+  async function restoreSnapshot(id){
+    let snap = null;
+    try{ snap = (await snapshotList()).find(s => s.id === id); }catch(e){}
+    if(!snap){ alert('این نسخه‌ی ایمنی پیدا نشد.'); return; }
+    if(!confirm('کل اطلاعات به وضعیت این نسخه‌ی ایمنی برمی‌گردد. (وضعیت فعلی هم پیش از آن به‌عنوان نسخه‌ی ایمنی ذخیره می‌شود.) ادامه بدهیم؟')) return;
+    const beforeRaw = captureRaw();
+    try{ await snapshotSave('before-restore', beforeRaw); }
+    catch(e){ if(!confirm('نسخه‌ی ایمنی از وضعیت فعلی گرفته نشد. باز هم ادامه بدهیم؟')) return; }
+    try{
+      RAW_KEYS.forEach(k => {
+        if(snap.raw[k] === undefined) localStorage.removeItem(k);
+        else localStorage.setItem(k, snap.raw[k]);
+      });
+    }catch(e){
+      restoreRawState(beforeRaw);
+      alert('بازگردانی ناموفق بود و اطلاعات فعلی‌ات سر جایش ماند.');
+      return;
+    }
+    alert('بازگردانی انجام شد. صفحه دوباره بارگذاری می‌شود.');
+    reloadSoon();
+  }
+
+  /* ---- یادآوری پشتیبان‌گیری ---- */
+  const BACKUP_REMIND_EVERY = 7 * 24 * 60 * 60 * 1000;
+  function backupDue(){
+    if(backupMeta.remindDisabled) return false;
+    if(backupMeta.snoozeUntil && Date.now() < backupMeta.snoozeUntil) return false;
+    if(!tasks.length && !checklists.length && !ideas.length) return false;
+    const base = backupMeta.lastBackupAt || backupMeta.firstSeenAt;
+    return !!base && Date.now() - base > BACKUP_REMIND_EVERY;
+  }
+  function renderBackupBanner(){
+    const b = document.getElementById('backupBanner');
+    if(!b) return;
+    b.style.display = backupDue() ? 'flex' : 'none';
+    const tg = document.getElementById('backupReminderToggle');
+    if(tg) tg.checked = !backupMeta.remindDisabled;
+  }
+  document.getElementById('backupBannerNow').addEventListener('click', () => downloadBackup());
+  document.getElementById('backupBannerLater').addEventListener('click', () => {
+    backupMeta.snoozeUntil = Date.now() + 3 * 24 * 60 * 60 * 1000; saveBackupMeta(); renderBackupBanner();
+  });
+  document.getElementById('backupReminderToggle').addEventListener('change', (e) => {
+    backupMeta.remindDisabled = !e.target.checked; saveBackupMeta(); renderBackupBanner();
+  });
+
+  function initSafety(){
+    // نسخه‌ی ایمنی یک‌باره از وضعیتِ پیش از ارتقا (بایت‌به‌بایت همان چیزی که قبل از این نسخه ذخیره بود)
+    const meta = load(META_KEY, {});
+    const hadData = Object.keys(bootRaw).length > 0;
+    if(hadData && (!meta || meta.appVersion !== APP_VERSION)){
+      snapshotSave('before-upgrade-' + APP_VERSION, bootRaw).then(renderSnapshots).catch(() => {});
+    }
+    save(META_KEY, { schemaVersion: SCHEMA_VERSION, appVersion: APP_VERSION });
+    if(!backupMeta.firstSeenAt){ backupMeta.firstSeenAt = Date.now(); saveBackupMeta(); }
+    // ثبت اولیه‌ی updatedAt (افزودنی) برای آیتم‌های قدیمی
+    stampItems(KEYS.tasks, tasks); stampItems(KEYS.checklists, checklists);
+    stampItems(KEYS.ideas, ideas); stampItems(KEYS.recurring, recurring);
+    _stampPrimed = true;
+    renderBackupBanner();
+    renderSnapshots();
+  }
 
   /* ---------------- Work settings ---------------- */
   function fillHourOptions(el,selected){
@@ -5648,7 +6114,7 @@
   syncWorkSettingsUI();
 
   /* ---------------- Update check (بررسی نسخه‌ی جدید از GitHub) ---------------- */
-  const APP_VERSION = '1.25.2';                 // با هر انتشار جدید، همین عدد را هم‌نام با تگ ریپو کن
+  const APP_VERSION = '1.26.0';                 // با هر انتشار جدید، همین عدد را هم‌نام با تگ ریپو کن
   const UPDATE_REPO = 'abol0fazl/Karooz';
   const UPDATE_KEY = 'karooz.update.v1';        // وضعیت چک (فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود)
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;      // حداکثر هر ۶ ساعت یک بار چک خودکار
@@ -5773,6 +6239,7 @@
 
   renderClPaletteEditor();
   renderAll();
+  initSafety();
   initUpdateCheck();
 
   // Keep the header stamp fresh, and auto-refresh the daily view at midnight (only while parked on "today")
