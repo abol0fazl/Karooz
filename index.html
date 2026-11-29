@@ -2983,6 +2983,27 @@
     if(!Array.isArray(r.generated)) r.generated = [];
     if(!Array.isArray(r.categories)) r.categories = [];
   });
+  // 1.26.1: تکرارِ «فعالیت» نوع و نام فعالیت را نگه نمی‌داشت و نسخه‌های روزهای بعد «بدون پروژه» ساخته می‌شدند.
+  // سری‌ها از روی کار اصلی تکمیل و کارهای اشتباه‌ساخته‌شده‌ی همان سری به همان فعالیت برگردانده می‌شوند.
+  {
+    let seriesFixed = false, tasksFixed = false;
+    recurring.forEach(r => {
+      if(!r.activity){
+        const src = tasks.find(t => t.seriesId === r.id && t.entryType === 'activity' && t.activity);
+        if(!src || r.project) return;
+        r.entryType = 'activity'; r.activity = src.activity;
+        seriesFixed = true;
+      }
+      tasks.forEach(t => {
+        // فقط کارهای همین سری که نه پروژه دارند و نه فعالیت
+        if(t.seriesId !== r.id || t.project || t.activity) return;
+        t.entryType = 'activity'; t.activity = r.activity;
+        tasksFixed = true;
+      });
+    });
+    if(tasksFixed) save(KEYS.tasks, tasks);
+    if(seriesFixed) save(KEYS.recurring, recurring);
+  }
   let overtime = load(KEYS.overtime, {});
   let workSettings = Object.assign({
     leaveEnabled:false, absenceEnabled:false, overtimeEnabled:false,
@@ -3560,7 +3581,7 @@
 
   function getDayTagOptions(){
     const catTags = categories.map(c => c + '\u200cمحور');
-    return [...catTags, 'روز پرکار', 'روز آروم'];
+    return [...catTags, 'روز پرکار', 'روز بد', 'روز آروم'];
   }
   function renderDayTagPicker(selectedTag){
     const el = document.getElementById('dayTagPicker');
@@ -5317,6 +5338,7 @@
       const jp = jalaliPartsFor(findGregorianForJalali(p[0], p[1], p[2]));
       tasks.push({
         id: uid(), title: s.title, description: s.description || '', project: s.project || '',
+        activity: s.activity || '', entryType: s.entryType || 'project',
         categories: (s.categories || []).slice(), status: 'todo',
         createdAt: Date.now() + (seq++),
         completedAt: null, dayKey, jalaliDate: `${jp.day} ${jp.month} ${jp.year}`, inWorkspace: false,
@@ -5346,6 +5368,7 @@
     const s = seriesOf(t);
     if(!s) return;
     s.title = t.title; s.description = t.description || ''; s.project = t.project || '';
+    s.activity = t.activity || ''; s.entryType = t.entryType || 'project';
     s.categories = (t.categories || []).slice();
     saveRecurring();
   }
@@ -5355,6 +5378,7 @@
     if(!s){
       const hasDay = !t.inWorkspace && !!t.dayKey;
       s = { id: 's' + uid(), title: t.title, description: t.description || '', project: t.project || '',
+            activity: t.activity || '', entryType: t.entryType || 'project',
             categories: (t.categories || []).slice(), days, startKey: hasDay ? t.dayKey : todayDayKey(),
             generated: hasDay ? [t.dayKey] : [], createdAt: Date.now() };
       recurring.push(s);
@@ -5362,6 +5386,7 @@
     }else{
       s.days = days;
       s.title = t.title; s.description = t.description || ''; s.project = t.project || '';
+      s.activity = t.activity || ''; s.entryType = t.entryType || 'project';
       s.categories = (t.categories || []).slice();
     }
     purgeFutureInstances(s, t);
@@ -6114,7 +6139,7 @@
   syncWorkSettingsUI();
 
   /* ---------------- Update check (بررسی نسخه‌ی جدید از GitHub) ---------------- */
-  const APP_VERSION = '1.26.0';                 // با هر انتشار جدید، همین عدد را هم‌نام با تگ ریپو کن
+  const APP_VERSION = '1.26.1';                 // با هر انتشار جدید، همین عدد را هم‌نام با تگ ریپو کن
   const UPDATE_REPO = 'abol0fazl/Karooz';
   const UPDATE_KEY = 'karooz.update.v1';        // وضعیت چک (فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود)
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;      // حداکثر هر ۶ ساعت یک بار چک خودکار
