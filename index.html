@@ -1942,15 +1942,28 @@
     </div>
 
     <div class="settings-drawer-section">
-      <div class="settings-drawer-section-title">مدیریت دسته‌بندی‌ها</div>
+      <div class="settings-drawer-section-title">مدیریت دسته‌بندی پروژه‌ها</div>
       <div class="settings-col">
         <div class="settings-add">
-          <input type="text" id="newCategoryInput" placeholder="مثلاً: طراحی، توسعه، جلسه">
-          <input type="color" id="newCategoryColor" value="#c99a52" title="رنگ دسته‌بندی">
-          <button class="btn small" id="addCategoryBtn" type="button">افزودن</button>
+          <input type="text" id="newProjectCategoryInput" placeholder="مثلاً: طراحی، توسعه، جلسه">
+          <input type="color" id="newProjectCategoryColor" value="#c99a52" title="رنگ دسته‌بندی">
+          <button class="btn small" id="addProjectCategoryBtn" type="button">افزودن</button>
         </div>
-        <div class="tag-list" id="categoryTagList"></div>
+        <div class="tag-list" id="projectCategoryTagList"></div>
       </div>
+    </div>
+
+    <div class="settings-drawer-section">
+      <div class="settings-drawer-section-title">مدیریت دسته‌بندی فعالیت‌ها</div>
+      <div class="settings-col">
+        <div class="settings-add">
+          <input type="text" id="newActivityCategoryInput" placeholder="مثلاً: ورزش، مطالعه، یادگیری">
+          <input type="color" id="newActivityCategoryColor" value="#c99a52" title="رنگ دسته‌بندی">
+          <button class="btn small" id="addActivityCategoryBtn" type="button">افزودن</button>
+        </div>
+        <div class="tag-list" id="activityCategoryTagList"></div>
+      </div>
+      <div class="settings-hint">برای انتقال یک دسته‌بندی از پروژه‌ها به فعالیت‌ها، از دکمه انتقال کنار همان دسته‌بندی استفاده کن.</div>
     </div>
 
     <div class="settings-drawer-section">
@@ -2231,7 +2244,9 @@
     tasks: 'karooz.tasks.v3',
     projects: 'karooz.projects.v1',
     activities: 'karooz.activities.v1',
-    categories: 'karooz.categories.v1',
+    categories: 'karooz.projectCategories.v1',
+    projectCategories: 'karooz.projectCategories.v1',
+    activityCategories: 'karooz.activityCategories.v1',
     categoryColors: 'karooz.categoryColors.v1',
     projectMeta: 'karooz.projectMeta.v1',
     theme: 'karooz.theme.v1',
@@ -2964,7 +2979,14 @@
   let currentActivityModalName = null;
   let activityCalendarY = getJalaliYMD(new Date()).y;
   let activityCalendarM = getJalaliYMD(new Date()).m;
-  let categories = load(KEYS.categories, ['عمومی']);
+  // Migration 1.27: دسته‌بندی‌های قدیمی بدون جابه‌جایی به بخش پروژه‌ها منتقل می‌شوند.
+  let projectCategories = load(KEYS.projectCategories, null);
+  if(!Array.isArray(projectCategories)) projectCategories = load('karooz.categories.v1', ['عمومی']);
+  let activityCategories = load(KEYS.activityCategories, []);
+  if(!Array.isArray(activityCategories)) activityCategories = [];
+  let categories = projectCategories; // سازگاری با گزارش‌ها و فایل‌های پشتیبان قدیمی
+  save(KEYS.projectCategories, projectCategories);
+  save(KEYS.activityCategories, activityCategories);
   let categoryColors = load(KEYS.categoryColors, {});
   let projectMeta = load(KEYS.projectMeta, {});
   let notes = load(KEYS.notes, {});
@@ -3105,19 +3127,22 @@
     el.style.color = color;
     return el;
   }
-  function buildCategoryPicker(selectedArr){
+  function getCategoriesForType(type){ return type === 'activity' ? activityCategories : projectCategories; }
+  function buildCategoryPicker(selectedArr, typeOrGetter){
+    const getOptions = () => typeof typeOrGetter === 'function' ? typeOrGetter() : getCategoriesForType(typeOrGetter || 'project');
     const wrap = document.createElement('div');
     wrap.className = 'category-picker';
     function render(){
       wrap.innerHTML = '';
-      if(categories.length === 0){
+      const options = getOptions();
+      if(options.length === 0){
         const span = document.createElement('span');
         span.style.cssText = 'color:var(--text-faint); font-size:12px;';
         span.textContent = 'ابتدا از بخش تنظیمات یک دسته‌بندی اضافه کن';
         wrap.appendChild(span);
         return;
       }
-      categories.forEach(name => {
+      options.forEach(name => {
         const isSel = selectedArr.includes(name);
         const chip = document.createElement('div');
         chip.className = 'chip cat-chip' + (isSel ? ' active' : '');
@@ -3214,10 +3239,13 @@
     fillSelect(document.getElementById('wsProjectSelect'), projects, '— بدون پروژه —');
   }
   function setAddEntryMode(mode){
-    addEntryMode = mode === 'project' ? 'project' : 'activity';
+    const nextMode = mode === 'project' ? 'project' : 'activity';
+    if(nextMode !== addEntryMode) addFormCategories.length = 0;
+    addEntryMode = nextMode;
     document.getElementById('addModeActivity').classList.toggle('active', addEntryMode === 'activity');
     document.getElementById('addModeProject').classList.toggle('active', addEntryMode === 'project');
     renderProjectSelect();
+    if(addCategoryPickerEl) addCategoryPickerEl.refreshOptions();
   }
   function renderCategoryPickers(){
     if(addCategoryPickerEl) addCategoryPickerEl.refreshOptions();
@@ -3275,37 +3303,52 @@
   }
 
   function renderCategoryTagList(){
-    const el = document.getElementById('categoryTagList');
-    el.innerHTML = '';
-    if(categories.length === 0){
-      const span = document.createElement('span');
-      span.style.cssText = 'color:var(--text-faint);font-size:12.5px;';
-      span.textContent = 'هنوز موردی اضافه نشده';
-      el.appendChild(span); return;
-    }
-    categories.forEach(name => {
-      const pill = document.createElement('div'); pill.className = 'tag-pill';
-      const colorInput = document.createElement('input');
-      colorInput.type = 'color';
-      colorInput.value = getCategoryColor(name);
-      colorInput.title = 'تغییر رنگ';
-      colorInput.addEventListener('input', (e) => {
-        categoryColors[name] = e.target.value;
-        save(KEYS.categoryColors, categoryColors);
-        renderTaskList(); renderWorkspaceList();
+    const renderList = (type, list, hostId) => {
+      const el = document.getElementById(hostId);
+      if(!el) return;
+      el.innerHTML = '';
+      if(!list.length){
+        const span = document.createElement('span');
+        span.style.cssText = 'color:var(--text-faint);font-size:12.5px;';
+        span.textContent = 'هنوز موردی اضافه نشده';
+        el.appendChild(span); return;
+      }
+      list.forEach(name => {
+        const pill = document.createElement('div'); pill.className = 'tag-pill';
+        const colorInput = document.createElement('input');
+        colorInput.type = 'color'; colorInput.value = getCategoryColor(name); colorInput.title = 'تغییر رنگ';
+        colorInput.addEventListener('input', (e) => {
+          categoryColors[name] = e.target.value; save(KEYS.categoryColors, categoryColors);
+          renderTaskList(); renderWorkspaceList();
+        });
+        const label = document.createElement('span'); label.textContent = name;
+        if(type === 'project'){
+          const moveBtn = document.createElement('button');
+          moveBtn.textContent = '⇢'; moveBtn.title = 'انتقال به دسته‌بندی فعالیت‌ها';
+          moveBtn.setAttribute('aria-label', 'انتقال ' + name + ' به دسته‌بندی فعالیت‌ها');
+          moveBtn.addEventListener('click', () => {
+            if(!activityCategories.includes(name)) activityCategories.push(name);
+            projectCategories = projectCategories.filter(c => c !== name);
+            categories = projectCategories;
+            save(KEYS.projectCategories, projectCategories); save(KEYS.categories, projectCategories);
+            save(KEYS.activityCategories, activityCategories);
+            renderAll();
+          });
+          pill.appendChild(moveBtn);
+        }
+        const btn = document.createElement('button'); btn.textContent = '✕'; btn.title = 'حذف';
+        btn.addEventListener('click', () => {
+          if(type === 'activity') activityCategories = activityCategories.filter(c => c !== name);
+          else { projectCategories = projectCategories.filter(c => c !== name); categories = projectCategories; save(KEYS.categories, projectCategories); }
+          save(type === 'activity' ? KEYS.activityCategories : KEYS.projectCategories, type === 'activity' ? activityCategories : projectCategories);
+          // رنگ حذف نمی‌شود تا برچسب‌های ثبت‌شده‌ی قدیمی بدون رنگ نمانند.
+          renderAll();
+        });
+        pill.appendChild(colorInput); pill.appendChild(label); pill.appendChild(btn); el.appendChild(pill);
       });
-      const label = document.createElement('span'); label.textContent = name;
-      const btn = document.createElement('button'); btn.textContent = '✕'; btn.title = 'حذف';
-      btn.addEventListener('click', () => {
-        categories = categories.filter(c => c !== name);
-        delete categoryColors[name];
-        save(KEYS.categories, categories);
-        save(KEYS.categoryColors, categoryColors);
-        renderAll();
-      });
-      pill.appendChild(colorInput); pill.appendChild(label); pill.appendChild(btn);
-      el.appendChild(pill);
-    });
+    };
+    renderList('project', projectCategories, 'projectCategoryTagList');
+    renderList('activity', activityCategories, 'activityCategoryTagList');
   }
 
   /* ---------------- Rendering: filter chips ---------------- */
@@ -3580,7 +3623,7 @@
   }
 
   function getDayTagOptions(){
-    const catTags = categories.map(c => c + '\u200cمحور');
+    const catTags = [...new Set(projectCategories.concat(activityCategories))].map(c => c + '\u200cمحور');
     return [...catTags, 'روز پرکار', 'روز بد', 'روز آروم'];
   }
   function renderDayTagPicker(selectedTag){
@@ -3833,7 +3876,20 @@
       if(seq===todaySeq) cell.classList.add('today');
       cal.appendChild(cell);
     }
-    const monthTasks=tasksForActivity.filter(t=>t.dayKey && t.dayKey.startsWith(activityCalendarY+'-'+activityCalendarM+'-')).sort((a,b)=>(a.dayKey||'').localeCompare(b.dayKey||''));
+    // فقط کارهایی در تاریخچه فعالیت نمایش داده می‌شوند که واقعا تکمیل شده‌اند؛
+    // نمونه‌های آینده یا کارهای در انتظار نباید وارد سوابق انجام‌شده شوند.
+    const monthTasks=tasksForActivity
+      .filter(t=>t.status==='done' && t.dayKey && t.dayKey.startsWith(activityCalendarY+'-'+activityCalendarM+'-'))
+      // مرتب‌سازی عددی تاریخ؛ مقایسه متنی باعث می‌شد روز ۱۱ قبل از روز ۶ قرار بگیرد.
+      .sort((a,b)=>{
+        const da=String(a.dayKey||'').split('-').map(Number);
+        const db=String(b.dayKey||'').split('-').map(Number);
+        for(let i=0;i<3;i++){
+          const diff=(da[i]||0)-(db[i]||0);
+          if(diff) return diff;
+        }
+        return 0;
+      });
     const list=document.getElementById('activityTaskList');list.innerHTML='';
     if(!monthTasks.length){
       list.innerHTML='<div class="empty-state" style="padding:22px 12px;"><p>برای این ماه هنوز کاری ثبت نشده.</p></div>';
@@ -3920,7 +3976,7 @@
     fillSelect(projSel, t.entryType === 'activity' ? activities : projects, t.entryType === 'activity' ? '— انتخاب فعالیت —' : '— بدون پروژه —'); projSel.value = t.entryType === 'activity' ? (t.activity || '') : (t.project || '');
 
     const editCategories = (t.categories || []).slice();
-    const catPicker = buildCategoryPicker(editCategories);
+    const catPicker = buildCategoryPicker(editCategories, t.entryType === 'activity' ? 'activity' : 'project');
 
     const saveBtn = document.createElement('button');
     saveBtn.className = 'btn small'; saveBtn.textContent = 'ذخیره'; saveBtn.type = 'button';
@@ -4226,7 +4282,14 @@
     });
 
     const totalCompleted = Object.values(monthTasksByDay).reduce((s,arr) => s+arr.length, 0);
-    const totalOpen = tasks.filter(t => t.status !== 'done' && !t.inWorkspace).length;
+    const todayNumForReport = dayNum(todayDayKey());
+    const totalOpen = tasks.filter(t => {
+      if(t.status === 'done' || t.inWorkspace) return false;
+      // نمونه‌های تکرارشونده از امروز به بعد تا رسیدن موعدشان در آمار کارهای باز شمرده نمی‌شوند.
+      // کارهای امروز پس از تکمیل، در شمار کارهای تکمیل‌شده گزارش ثبت خواهند شد.
+      if(t.seriesId && t.dayKey && dayNum(t.dayKey) >= todayNumForReport) return false;
+      return true;
+    }).length;
     document.getElementById('monthSummary').innerHTML = monthSummaryHtml(totalCompleted, totalOpen);
 
     const grid = document.getElementById('monthlyReportBody');
@@ -5157,20 +5220,25 @@
     if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('addProjectBtn').click(); }
   });
 
-  document.getElementById('addCategoryBtn').addEventListener('click', () => {
-    const input = document.getElementById('newCategoryInput');
-    const colorInput = document.getElementById('newCategoryColor');
+  function addCategoryToType(type){
+    const isActivity = type === 'activity';
+    const input = document.getElementById(isActivity ? 'newActivityCategoryInput' : 'newProjectCategoryInput');
+    const colorInput = document.getElementById(isActivity ? 'newActivityCategoryColor' : 'newProjectCategoryColor');
+    const list = isActivity ? activityCategories : projectCategories;
     const val = input.value.trim();
-    if(!val || categories.includes(val)) return;
-    categories.push(val);
-    categoryColors[val] = colorInput.value || CATEGORY_PALETTE[categories.length % CATEGORY_PALETTE.length];
-    save(KEYS.categories, categories);
-    save(KEYS.categoryColors, categoryColors);
-    input.value = '';
-    renderAll();
-  });
-  document.getElementById('newCategoryInput').addEventListener('keydown', (e) => {
-    if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('addCategoryBtn').click(); }
+    if(!val || list.includes(val)) return;
+    list.push(val);
+    categoryColors[val] = colorInput.value || CATEGORY_PALETTE[list.length % CATEGORY_PALETTE.length];
+    save(isActivity ? KEYS.activityCategories : KEYS.projectCategories, list);
+    if(!isActivity) { categories = projectCategories; save(KEYS.categories, projectCategories); }
+    save(KEYS.categoryColors, categoryColors); input.value = ''; renderAll();
+  }
+  document.getElementById('addProjectCategoryBtn').addEventListener('click', () => addCategoryToType('project'));
+  document.getElementById('addActivityCategoryBtn').addEventListener('click', () => addCategoryToType('activity'));
+  ['newProjectCategoryInput','newActivityCategoryInput'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); document.getElementById(id === 'newProjectCategoryInput' ? 'addProjectCategoryBtn' : 'addActivityCategoryBtn').click(); }
+    });
   });
 
   document.getElementById('searchInput').addEventListener('input', (e) => {
@@ -5729,7 +5797,7 @@
   function backupObject(){
     return {
       schemaVersion: SCHEMA_VERSION, appVersion: APP_VERSION,
-      tasks, projects, activities, categories, categoryColors, projectMeta, theme, notes, reportSettings,
+      tasks, projects, activities, categories: projectCategories, projectCategories, activityCategories, categoryColors, projectMeta, theme, notes, reportSettings,
       overtime, leaves, absences, workSettings, checklists, ideas, clPalette, monthSummaries, recurring,
       exportedAt: new Date().toISOString()
     };
@@ -5769,13 +5837,15 @@
 
   /* ---- اعتبارسنجی کامل فایل، پیش از دست زدن به هر داده‌ای ---- */
   const IMPORT_ARRAY_OBJ = ['tasks', 'checklists', 'ideas', 'recurring'];
-  const IMPORT_ARRAY_STR = ['projects', 'activities', 'categories'];
+  const IMPORT_ARRAY_STR = ['projects', 'activities', 'categories', 'projectCategories', 'activityCategories'];
   const IMPORT_OBJ = ['categoryColors', 'projectMeta', 'notes', 'overtime', 'leaves', 'absences', 'monthSummaries', 'workSettings', 'reportSettings'];
-  const IMPORT_LABEL = { tasks: 'کار', checklists: 'چک‌لیست', ideas: 'ایده', recurring: 'کار تکرارشونده', projects: 'پروژه', activities: 'فعالیت', categories: 'دسته' };
+  const IMPORT_LABEL = { tasks: 'کار', checklists: 'چک‌لیست', ideas: 'ایده', recurring: 'کار تکرارشونده', projects: 'پروژه', activities: 'فعالیت', categories: 'دسته‌بندی پروژه', projectCategories: 'دسته‌بندی پروژه', activityCategories: 'دسته‌بندی فعالیت' };
   const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
   function validateBackup(data){
     if(!isPlainObj(data)) return { ok: false, message: 'فایل پشتیبان معتبر نیست.' };
+    // پشتیبان‌های نسخه‌های قدیمی فقط «categories» داشتند؛ آن را به دسته‌بندی پروژه‌ها نگاشت می‌کنیم.
+    if(data.categories !== undefined && data.projectCategories === undefined) data.projectCategories = data.categories;
     if(data.schemaVersion !== undefined && (typeof data.schemaVersion !== 'number' || data.schemaVersion > SCHEMA_VERSION)){
       return { ok: false, message: 'این فایل با نسخه‌ی جدیدتری از کاروز ساخته شده است. ابتدا کاروز را بروزرسانی کن.' };
     }
@@ -5864,7 +5934,7 @@
   }
 
   function currentState(){
-    return { tasks, projects, activities, categories, categoryColors, projectMeta, theme, notes, reportSettings,
+    return { tasks, projects, activities, categories: projectCategories, projectCategories, activityCategories, categoryColors, projectMeta, theme, notes, reportSettings,
              overtime, leaves, absences, workSettings, checklists, ideas, clPalette, monthSummaries, recurring };
   }
   // خروجی: { outputs: {کلید ذخیره‌سازی: رشته‌ی JSON}, stats } — هیچ داده‌ی زنده‌ای تغییر نمی‌کند
@@ -5916,7 +5986,7 @@
       lines.push('✅ هیچ چیزی از اطلاعات فعلی‌ات حذف نمی‌شود.');
     }else{
       const lost = [];
-      ['tasks', 'checklists', 'ideas', 'recurring', 'projects', 'activities', 'categories'].forEach(k => {
+      ['tasks', 'checklists', 'ideas', 'recurring', 'projects', 'activities', 'categories', 'projectCategories', 'activityCategories'].forEach(k => {
         if(stats.after[k] !== undefined && stats.after[k] < stats.before[k]) lost.push(toFa(stats.before[k] - stats.after[k]) + ' ' + IMPORT_LABEL[k]);
       });
       lines.push('جایگزینی کامل: داده‌های فعلی هر بخشی که در فایل هست با محتوای فایل عوض می‌شود.');
@@ -6257,9 +6327,9 @@
   applyTheme();
   syncThemeInputs();
 
-  addCategoryPickerEl = buildCategoryPicker(addFormCategories);
+  addCategoryPickerEl = buildCategoryPicker(addFormCategories, () => getCategoriesForType(addEntryMode));
   document.getElementById('addCategoryPickerHost').appendChild(addCategoryPickerEl);
-  wsCategoryPickerEl = buildCategoryPicker(wsFormCategories);
+  wsCategoryPickerEl = buildCategoryPicker(wsFormCategories, 'project');
   document.getElementById('wsCategoryPickerHost').appendChild(wsCategoryPickerEl);
 
   renderClPaletteEditor();
