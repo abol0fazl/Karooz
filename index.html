@@ -290,15 +290,18 @@
     cursor: pointer;
   }
   .btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    min-height:40px; box-sizing:border-box;
     background: var(--red);
     color: #fff;
     border: none;
     font-family: inherit;
     font-weight: 700;
     font-size: 14px;
-    padding: 10px 18px;
+    padding: 9px 18px;
     border-radius: var(--radius-sm);
     cursor: pointer;
+    line-height:1.35; text-align:center;
     transition: background .15s, transform .1s;
   }
   .btn:hover{ background: var(--red-bright); }
@@ -310,7 +313,7 @@
     font-weight: 600;
   }
   .btn.secondary:hover{ border-color: var(--red); color: var(--text); }
-  .btn.small{ padding: 6px 12px; font-size: 12.5px; }
+  .btn.small{ min-height:34px; padding: 6px 12px; font-size: 12.5px; }
 
   /* ---------- Category picker (multi-select chips) ---------- */
   .category-picker{ display:flex; flex-wrap:wrap; gap:7px; }
@@ -730,8 +733,9 @@
   .settings-drawer-section-title{ font-size:12.5px; font-weight:700; color:var(--gold); margin-bottom:12px; }
   .settings-drawer .backup-actions{ display:flex; gap:8px; flex-wrap:wrap; }
   .settings-drawer .backup-actions button{
+    display:inline-flex; align-items:center; justify-content:center; min-height:34px; box-sizing:border-box;
     background:none; border:1px solid var(--border); color: var(--text-dim);
-    font-family:inherit; font-size:12px; padding:6px 12px; border-radius: 999px; cursor:pointer;
+    font-family:inherit; font-size:12px; line-height:1.35; padding:6px 12px; border-radius: 999px; cursor:pointer;
   }
   .settings-drawer .backup-actions button:hover{ border-color: var(--red); color: var(--text); }
   .settings-drawer .snap-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:7px 0; font-size:12.5px; color:var(--text-dim); }
@@ -847,6 +851,7 @@
     gap: 10px;
   }
   .month-nav .month-label{ font-size:16px; font-weight:700; }
+  .month-nav > .btn{ min-width:112px; }
   .month-summary{
     display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:10px;
     margin-bottom: 20px;
@@ -1243,10 +1248,30 @@
   .report-header{ text-align:center; margin-bottom:24px; padding-bottom:18px; border-bottom:2px solid var(--border); }
   .report-header h2{ font-size:19px; font-weight:800; margin:0 0 6px; }
   .report-header .report-sub{ font-size:13px; color:var(--gold); font-weight:600; }
-  .project-percent-row{ margin-bottom:14px; }
-  .project-percent-label{ display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px; }
-  .project-percent-track{ height:8px; background:var(--bg-card); border-radius:999px; overflow:hidden; }
-  .project-percent-fill{ height:100%; background:var(--red); border-radius:999px; }
+  .project-activity-share{
+    position:relative; display:flex; align-items:center; justify-content:space-between;
+    direction:ltr; width:100%; min-height:58px; box-sizing:border-box;
+    padding:0 18px; border-radius:999px; overflow:hidden;
+    background:linear-gradient(to right, #423A3A 0%, #423A3A var(--activity-share), #D94343 var(--activity-share), #D94343 100%);
+    border:1px solid rgba(255,255,255,.12);
+    box-shadow:inset 0 2px 5px rgba(0,0,0,.2), 0 4px 12px rgba(0,0,0,.12);
+  }
+  .project-activity-share-label{
+    position:relative; z-index:1; display:inline-flex; align-items:center; gap:6px;
+    color:#fff; font-size:13px; font-weight:800; white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.28); direction:rtl;
+  }
+  .project-activity-share-label strong{ font-size:14px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .project-activity-share-empty{
+    min-height:58px; display:flex; align-items:center; justify-content:center;
+    border:1px dashed var(--border); border-radius:999px; color:var(--text-dim);
+    background:var(--bg-card); font-size:12px;
+  }
+  @media(max-width:420px){
+    .project-activity-share{ min-height:54px; padding:0 12px; }
+    .project-activity-share-label{ font-size:11px; gap:4px; }
+    .project-activity-share-label strong{ font-size:12px; }
+  }
   .summary-input{
     width:100%; min-height:84px; resize:vertical; margin-top:14px; padding:11px 14px; box-sizing:border-box;
     background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);
@@ -1347,19 +1372,18 @@
     padding:2px 9px; border-radius:999px;
   }
   .day-box.friday{
-    cursor: default;
+    cursor: pointer;
     background: linear-gradient(160deg, var(--red-dim), var(--bg-card-glass) 130%);
     border-color: var(--red);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 22px var(--red-glow), 0 6px 14px -6px var(--red-glow);
   }
   .day-box.friday:hover{
-    transform: none; border-color: var(--red);
+    transform: translateY(-2px); border-color: var(--red);
     background: linear-gradient(160deg, var(--red-dim), var(--bg-card-glass) 130%);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 22px var(--red-glow), 0 6px 14px -6px var(--red-glow);
   }
   .day-box.friday .dnum{ color: var(--red-bright); }
   .day-box.friday .dweekday{ color: var(--red-bright); opacity: .85; }
-  .day-box.friday .dlabel{ background: var(--red); color: #fff; }
 
   .day-box.leave{
     border: 2px dashed var(--gold);
@@ -1813,7 +1837,7 @@
         <div class="month-summary-text" id="monthSummaryText"></div>
       </div>
 
-      <div class="section-label">📁 سهم هر پروژه از این ماه</div>
+      <div class="section-label">📊 سهم فعالیت‌ها و پروژه‌ها از کارهای این ماه</div>
       <div id="reportProjectBars"></div>
 
       <div class="report-stats-grid" id="reportStatsGrid"></div>
@@ -2108,6 +2132,7 @@
       ۳) اپ را دوباره باز کن؛ اطلاعاتت سر جایش است.
     </div>
     <button class="btn submit-btn" id="updateDownloadBtn" type="button">پشتیبان‌گیری و دانلود نسخه‌ی جدید</button>
+    <div class="update-status" id="updateDownloadFeedback" aria-live="polite"></div>
     <button class="btn secondary" id="updateLaterBtn" type="button" style="display:block; margin:8px auto 0; width:100%;">بعداً</button>
   </div>
 </div>
@@ -4347,9 +4372,9 @@
         dot.textContent = `اضافه‌کاری ${toFa(monthOtByDay[d] - OT_BASE)} ساعت`;
         box.appendChild(dot);
       }
-      if(isFriday || isLeave || isAbsent){
+      if(isLeave || isAbsent){
         const lbl = document.createElement('div'); lbl.className = 'dlabel';
-        lbl.textContent = isFriday ? 'تعطیل' : (isLeave ? '🏖️ مرخصی' : '🚫 غیبت');
+        lbl.textContent = isLeave ? '🏖️ مرخصی' : '🚫 غیبت';
         box.appendChild(lbl);
       }
       if(isAbsent){
@@ -4359,10 +4384,16 @@
           box.appendChild(dr);
         }
       }
-      if(isFriday || isFuture){
+      if(isFuture){
         box.setAttribute('aria-disabled', 'true');
       }else{
+        box.setAttribute('role', 'button');
+        box.setAttribute('tabindex', '0');
+        box.setAttribute('aria-label', `${weekday} ${toFa(d)}، مشاهده جزئیات روز`);
         box.addEventListener('click', () => openDayModal(d, dayTasks, noteObj));
+        box.addEventListener('keydown', (e) => {
+          if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openDayModal(d, dayTasks, noteObj); }
+        });
       }
       grid.appendChild(box);
     });
@@ -4394,27 +4425,36 @@
     const namePart = reportSettings.name || '';
     document.getElementById('reportTitleLine2').textContent = [deptPart, namePart].filter(Boolean).join(' | ');
 
-    const projCounts = {};
-    monthDone.forEach(t => {
-      const key = t.entryType === 'activity' ? ('فعالیت: ' + (t.activity || 'بدون نام')) : (t.project || 'بدون پروژه');
-      projCounts[key] = (projCounts[key] || 0) + 1;
-    });
     const totalDone = monthDone.length;
+    const activityDone = monthDone.filter(t => t.entryType === 'activity').length;
+    const activityPct = totalDone ? Math.round((activityDone / totalDone) * 100) : 0;
+    const projectPct = totalDone ? 100 - activityPct : 0;
     const barsEl = document.getElementById('reportProjectBars');
     barsEl.innerHTML = '';
     if(totalDone === 0){
-      barsEl.innerHTML = '<div class="empty-state"><p>کاری در این ماه تکمیل نشده.</p></div>';
+      const empty = document.createElement('div');
+      empty.className = 'project-activity-share-empty';
+      empty.textContent = 'هنوز کاری در این ماه تکمیل نشده است';
+      barsEl.appendChild(empty);
     }else{
-      Object.entries(projCounts).sort((a,b) => b[1]-a[1]).forEach(([proj,count]) => {
-        const pct = Math.round((count/totalDone)*100);
-        const row = document.createElement('div'); row.className = 'project-percent-row';
-        row.innerHTML = `<div class="project-percent-label"><span>${proj}</span><span>${toFa(pct)}٪ (${toFa(count)} کار)</span></div>
-          <div class="project-percent-track"><div class="project-percent-fill" style="width:${pct}%;"></div></div>`;
-        barsEl.appendChild(row);
-      });
+      const capsule = document.createElement('div');
+      capsule.className = 'project-activity-share';
+      capsule.style.setProperty('--activity-share', activityPct + '%');
+      capsule.setAttribute('role', 'img');
+      capsule.setAttribute('aria-label', `فعالیت‌ها ${activityPct} درصد، پروژه‌ها ${projectPct} درصد`);
+
+      const activityLabel = document.createElement('span');
+      activityLabel.className = 'project-activity-share-label';
+      activityLabel.innerHTML = `<strong>${toFa(activityPct)}٪</strong><span>فعالیت‌ها</span>`;
+      const projectLabel = document.createElement('span');
+      projectLabel.className = 'project-activity-share-label';
+      projectLabel.innerHTML = `<strong>${toFa(projectPct)}٪</strong><span>پروژه‌ها</span>`;
+      capsule.appendChild(activityLabel);
+      capsule.appendChild(projectLabel);
+      barsEl.appendChild(capsule);
     }
 
-    const distinctProjects = new Set(monthDone.map(t => t.project).filter(Boolean)).size;
+    const distinctProjects = new Set(monthDone.filter(t => t.entryType !== 'activity').map(t => t.project).filter(Boolean)).size;
     const rated = monthDone.filter(t => t.rating);
     const avgRating = rated.length ? (rated.reduce((s,t) => s+t.rating, 0) / rated.length) : null;
     const byDayCount = {};
@@ -6209,7 +6249,7 @@
   syncWorkSettingsUI();
 
   /* ---------------- Update check (بررسی نسخه‌ی جدید از GitHub) ---------------- */
-  const APP_VERSION = '1.26.1';                 // با هر انتشار جدید، همین عدد را هم‌نام با تگ ریپو کن
+  const APP_VERSION = '1.27.0';                 // نسخه داخلی 1.27.0؛ انتشار عمومی بعد از تکمیل اصلاحات
   const UPDATE_REPO = 'abol0fazl/Karooz';
   const UPDATE_KEY = 'karooz.update.v1';        // وضعیت چک (فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود)
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;      // حداکثر هر ۶ ساعت یک بار چک خودکار
@@ -6242,7 +6282,10 @@
     if(!updateInfo) return;
     document.getElementById('updateVersions').textContent = 'نسخه‌ی فعلی ' + APP_VERSION + '  ←  نسخه‌ی جدید ' + updateInfo.version;
     document.getElementById('updateNotes').textContent = updateInfo.notes || 'توضیحی برای این نسخه ثبت نشده است.';
-    document.getElementById('updateDownloadBtn').textContent = 'پشتیبان‌گیری و دانلود نسخه‌ی جدید';
+    const downloadBtn = document.getElementById('updateDownloadBtn');
+    downloadBtn.textContent = 'پشتیبان‌گیری و دانلود نسخه‌ی جدید';
+    downloadBtn.disabled = false;
+    document.getElementById('updateDownloadFeedback').textContent = '';
     document.getElementById('updateModalOverlay').classList.add('open');
   }
   function closeUpdateModal(){ document.getElementById('updateModalOverlay').classList.remove('open'); }
@@ -6308,15 +6351,28 @@
   document.getElementById('checkUpdateBtn').addEventListener('click', () => checkForUpdate(true));
   document.getElementById('updateDownloadBtn').addEventListener('click', () => {
     if(!updateInfo) return;
-    downloadBackup('before-update');
-    const url = updateInfo.assetUrl || updateInfo.pageUrl || ('https://github.com/' + UPDATE_REPO + '/releases/latest');
-    const direct = !!updateInfo.assetUrl;
-    document.getElementById('updateDownloadBtn').textContent = 'پشتیبان دانلود شد؛ در حال دانلود نسخه‌ی جدید…';
-    setTimeout(() => {
-      const a = document.createElement('a');
-      a.href = url; a.rel = 'noopener'; a.target = direct ? '_self' : '_blank';
-      document.body.appendChild(a); a.click(); a.remove();
-    }, 700);
+    const downloadBtn = document.getElementById('updateDownloadBtn');
+    const feedback = document.getElementById('updateDownloadFeedback');
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = 'در حال آماده‌سازی دانلود…';
+    feedback.textContent = 'در حال ساخت فایل پشتیبان از اطلاعات کاروز…';
+    try{
+      downloadBackup('before-update');
+      const url = updateInfo.assetUrl || updateInfo.pageUrl || ('https://github.com/' + UPDATE_REPO + '/releases/latest');
+      downloadBtn.textContent = 'پشتیبان دانلود شد؛ در حال دریافت نسخه‌ی جدید…';
+      feedback.textContent = 'فایل پشتیبان آماده شد. دریافت نسخه‌ی جدید تا لحظاتی دیگر آغاز می‌شود.';
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = url; a.rel = 'noopener'; a.target = '_blank';
+        document.body.appendChild(a); a.click(); a.remove();
+        downloadBtn.textContent = 'دانلود نسخه‌ی جدید آغاز شد ✓';
+        feedback.textContent = 'عملیات دانلود آغاز شد. پس از دریافت فایل، آن را جایگزین نسخه‌ی فعلی کن.';
+      }, 700);
+    }catch(err){
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = 'تلاش دوباره برای دانلود';
+      feedback.textContent = 'آماده‌سازی دانلود انجام نشد. دوباره تلاش کن.';
+    }
   });
 
   /* ---------------- Init ---------------- */
