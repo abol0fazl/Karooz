@@ -1231,6 +1231,9 @@
     padding:10px 12px; margin-bottom:14px;
   }
   .update-status{ font-size:12px; color:var(--text-dim); margin-top:10px; min-height:16px; line-height:1.8; }
+  .update-modal-actions{ display:flex; gap:8px; width:100%; margin-top:4px; }
+  .update-modal-actions > button{ flex:1 1 0; width:50%; min-width:0; margin:0; }
+
   .eod-task-item{
     display:flex; justify-content:space-between; align-items:center; gap:10px;
     padding:8px 0; border-bottom:1px solid var(--border-soft); font-size:13px;
@@ -2131,9 +2134,11 @@
       ۲) بعد فایل نسخه‌ی جدید دانلود می‌شود؛ آن را جای فایل فعلی (همان پوشه و همان نام) بگذار.<br>
       ۳) اپ را دوباره باز کن؛ اطلاعاتت سر جایش است.
     </div>
-    <button class="btn submit-btn" id="updateDownloadBtn" type="button">پشتیبان‌گیری و دانلود نسخه‌ی جدید</button>
+    <div class="update-modal-actions">
+      <button class="btn submit-btn" id="updateDownloadBtn" type="button">پشتیبان‌گیری و دانلود نسخه‌ی جدید</button>
+      <button class="btn secondary" id="updateLaterBtn" type="button">بعداً</button>
+    </div>
     <div class="update-status" id="updateDownloadFeedback" aria-live="polite"></div>
-    <button class="btn secondary" id="updateLaterBtn" type="button" style="display:block; margin:8px auto 0; width:100%;">بعداً</button>
   </div>
 </div>
 
@@ -6249,7 +6254,7 @@
   syncWorkSettingsUI();
 
   /* ---------------- Update check (بررسی نسخه‌ی جدید از GitHub) ---------------- */
-  const APP_VERSION = '1.27.0';                 // نسخه داخلی 1.27.0؛ انتشار عمومی بعد از تکمیل اصلاحات
+  const APP_VERSION = '1.27.1';                 // نسخه داخلی 1.27.0؛ انتشار عمومی بعد از تکمیل اصلاحات
   const UPDATE_REPO = 'abol0fazl/Karooz';
   const UPDATE_KEY = 'karooz.update.v1';        // وضعیت چک (فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود)
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;      // حداکثر هر ۶ ساعت یک بار چک خودکار
@@ -6349,29 +6354,48 @@
   document.getElementById('updateLaterBtn').addEventListener('click', closeUpdateModal);
   document.getElementById('updateModalOverlay').addEventListener('click', (e) => { if(e.target.id === 'updateModalOverlay') closeUpdateModal(); });
   document.getElementById('checkUpdateBtn').addEventListener('click', () => checkForUpdate(true));
-  document.getElementById('updateDownloadBtn').addEventListener('click', () => {
+  document.getElementById('updateDownloadBtn').addEventListener('click', async () => {
     if(!updateInfo) return;
     const downloadBtn = document.getElementById('updateDownloadBtn');
     const feedback = document.getElementById('updateDownloadFeedback');
+    if(downloadBtn.disabled) return;
+
     downloadBtn.disabled = true;
-    downloadBtn.textContent = 'در حال آماده‌سازی دانلود…';
+    downloadBtn.textContent = 'در حال آماده‌سازی…';
     feedback.textContent = 'در حال ساخت فایل پشتیبان از اطلاعات کاروز…';
+
     try{
       downloadBackup('before-update');
-      const url = updateInfo.assetUrl || updateInfo.pageUrl || ('https://github.com/' + UPDATE_REPO + '/releases/latest');
-      downloadBtn.textContent = 'پشتیبان دانلود شد؛ در حال دریافت نسخه‌ی جدید…';
-      feedback.textContent = 'فایل پشتیبان آماده شد. دریافت نسخه‌ی جدید تا لحظاتی دیگر آغاز می‌شود.';
-      setTimeout(() => {
-        const a = document.createElement('a');
-        a.href = url; a.rel = 'noopener'; a.target = '_blank';
-        document.body.appendChild(a); a.click(); a.remove();
-        downloadBtn.textContent = 'دانلود نسخه‌ی جدید آغاز شد ✓';
-        feedback.textContent = 'عملیات دانلود آغاز شد. پس از دریافت فایل، آن را جایگزین نسخه‌ی فعلی کن.';
-      }, 700);
+
+      if(!updateInfo.assetUrl) throw new Error('release asset unavailable');
+
+      downloadBtn.textContent = 'در حال دریافت فایل نسخه جدید…';
+      feedback.textContent = 'فایل پشتیبان ساخته شد. در حال دریافت کامل فایل بروزرسانی…';
+
+      const response = await fetch(updateInfo.assetUrl, { cache: 'no-store' });
+      if(!response.ok) throw new Error('HTTP ' + response.status);
+
+      // blob() resolves after the complete response body has been received.
+      const updateBlob = await response.blob();
+      if(!updateBlob || updateBlob.size === 0) throw new Error('empty update file');
+
+      const objectUrl = URL.createObjectURL(updateBlob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'index.html';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+
+      downloadBtn.textContent = 'فایل نسخه جدید آماده شد ✓';
+      feedback.textContent = 'دریافت کامل فایل نسخه جدید انجام شد و دانلود آن در مرورگر آغاز شد. پس از ذخیره، فایل را جایگزین نسخه فعلی کن.';
     }catch(err){
       downloadBtn.disabled = false;
       downloadBtn.textContent = 'تلاش دوباره برای دانلود';
-      feedback.textContent = 'آماده‌سازی دانلود انجام نشد. دوباره تلاش کن.';
+      feedback.textContent = updateInfo && updateInfo.assetUrl
+        ? 'دریافت فایل نسخه جدید ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن.'
+        : 'برای این نسخه فایل HTML در بخش Assets انتشار گیت‌هاب پیدا نشد؛ دانلود خودکار ممکن نیست.';
     }
   });
 
