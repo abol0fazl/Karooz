@@ -1231,8 +1231,35 @@
     padding:10px 12px; margin-bottom:14px;
   }
   .update-status{ font-size:12px; color:var(--text-dim); margin-top:10px; min-height:16px; line-height:1.8; }
-  .update-modal-actions{ display:flex; gap:8px; width:100%; margin-top:4px; }
-  .update-modal-actions > button{ flex:1 1 0; width:50%; min-width:0; margin:0; }
+.update-modal-actions{
+  display:flex;
+  gap:10px;
+  width:100%;
+  margin-top:4px;
+}
+
+.update-modal-actions > button{
+  flex:1 1 0;
+  width:50%;
+  min-width:0;
+  margin:0;
+  white-space:nowrap;
+  font-size:12px;
+}
+
+@media (max-width:520px){
+  #updateModalPanel{
+    padding:16px;
+  }
+
+  .update-modal-actions{
+    gap:6px;
+  }
+
+  .update-modal-actions > button{
+    font-size:11px;
+  }
+}
 
   .eod-task-item{
     display:flex; justify-content:space-between; align-items:center; gap:10px;
@@ -2121,7 +2148,7 @@
 </div>
 
 <div class="modal-overlay" id="updateModalOverlay">
-  <div class="modal-panel" id="updateModalPanel" style="max-width:480px;">
+  <div class="modal-panel" id="updateModalPanel" style="max-width:600px;">
     <div class="modal-header">
       <div class="modal-title">🔔 نسخه‌ی جدید کاروز</div>
       <button class="modal-close" id="updateModalClose" type="button">✕</button>
@@ -5873,8 +5900,7 @@
     a.href = url;
     a.download = 'karooz-backup-' + (tag ? tag + '-' : '') + new Date().toISOString().slice(0,10) + '.json';
     a.click();
-    URL.revokeObjectURL(url);
-    backupMeta.lastBackupAt = Date.now();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);    backupMeta.lastBackupAt = Date.now();
     saveBackupMeta();
     renderBackupBanner();
   }
@@ -6354,50 +6380,56 @@
   document.getElementById('updateLaterBtn').addEventListener('click', closeUpdateModal);
   document.getElementById('updateModalOverlay').addEventListener('click', (e) => { if(e.target.id === 'updateModalOverlay') closeUpdateModal(); });
   document.getElementById('checkUpdateBtn').addEventListener('click', () => checkForUpdate(true));
-  document.getElementById('updateDownloadBtn').addEventListener('click', async () => {
-    if(!updateInfo) return;
-    const downloadBtn = document.getElementById('updateDownloadBtn');
-    const feedback = document.getElementById('updateDownloadFeedback');
-    if(downloadBtn.disabled) return;
 
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = 'در حال آماده‌سازی…';
-    feedback.textContent = 'در حال ساخت فایل پشتیبان از اطلاعات کاروز…';
+document.getElementById('updateDownloadBtn').addEventListener('click', () => {
+  if(!updateInfo) return;
 
-    try{
-      downloadBackup('before-update');
+  const downloadBtn = document.getElementById('updateDownloadBtn');
+  const feedback = document.getElementById('updateDownloadFeedback');
 
-      if(!updateInfo.assetUrl) throw new Error('release asset unavailable');
+  if(downloadBtn.disabled) return;
 
-      downloadBtn.textContent = 'در حال دریافت فایل نسخه جدید…';
-      feedback.textContent = 'فایل پشتیبان ساخته شد. در حال دریافت کامل فایل بروزرسانی…';
+  // بررسی وجود لینک معتبر قبل از گرفتن بکاپ
+  if(!updateInfo.assetUrl || !repoUrlOnly(updateInfo.assetUrl)){
+    feedback.textContent = 'فایل نسخه جدید در بخش Assets گیت‌هاب پیدا نشد. انتشار را بررسی کن.';
+    return;
+  }
 
-      const response = await fetch(updateInfo.assetUrl, { cache: 'no-store' });
-      if(!response.ok) throw new Error('HTTP ' + response.status);
+  downloadBtn.disabled = true;
+  downloadBtn.textContent = 'در حال آماده‌سازی…';
+  feedback.textContent = 'در حال ساخت فایل پشتیبان از اطلاعات کاروز…';
 
-      // blob() resolves after the complete response body has been received.
-      const updateBlob = await response.blob();
-      if(!updateBlob || updateBlob.size === 0) throw new Error('empty update file');
+  try {
+    // مرحله اول: دانلود بکاپ
+    downloadBackup('before-update');
 
-      const objectUrl = URL.createObjectURL(updateBlob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = 'index.html';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    // مرحله دوم: دانلود مستقیم فایل از گیت‌هاب
+    downloadBtn.textContent = 'در حال شروع دانلود نسخه جدید…';
+    feedback.textContent = 'فایل پشتیبان ساخته شد. درخواست دانلود نسخه جدید ارسال شد.';
 
-      downloadBtn.textContent = 'فایل نسخه جدید آماده شد ✓';
-      feedback.textContent = 'دریافت کامل فایل نسخه جدید انجام شد و دانلود آن در مرورگر آغاز شد. پس از ذخیره، فایل را جایگزین نسخه فعلی کن.';
-    }catch(err){
-      downloadBtn.disabled = false;
-      downloadBtn.textContent = 'تلاش دوباره برای دانلود';
-      feedback.textContent = updateInfo && updateInfo.assetUrl
-        ? 'دریافت فایل نسخه جدید ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن.'
-        : 'برای این نسخه فایل HTML در بخش Assets انتشار گیت‌هاب پیدا نشد؛ دانلود خودکار ممکن نیست.';
-    }
-  });
+    const link = document.createElement('a');
+    link.href = updateInfo.assetUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    downloadBtn.textContent = 'درخواست دانلود ارسال شد ✓';
+    feedback.textContent =
+      'درخواست دانلود نسخه جدید ارسال شد. اگر مرورگر سوالی درباره دانلود پرسید، آن را تایید کن. پس از دریافت فایل، آن را جایگزین index.html فعلی کن.';
+
+  } catch(err) {
+    console.error('Update download error:', err);
+
+    downloadBtn.disabled = false;
+    downloadBtn.textContent = 'تلاش دوباره برای دانلود';
+    feedback.textContent =
+      'شروع دانلود ناموفق بود. اتصال اینترنت و فایل انتشار گیت‌هاب را بررسی کن.';
+  }
+});
+
 
   /* ---------------- Init ---------------- */
   reportView = getJalaliYMD(new Date());
