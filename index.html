@@ -369,6 +369,49 @@
     cursor:pointer; font-size: 13px; line-height:1; padding:0;
   }
   .tag-pill button:hover{ color: var(--red-bright); }
+  .tag-pill .activity-icon-edit{color:var(--text-faint);font-size:13px;padding:2px 3px;border-radius:6px;}
+  .tag-pill .activity-icon-edit:hover{color:var(--red-bright);background:var(--bg-hover);}
+  .activity-icon-picker-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:16px;}
+  .activity-icon-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:66px;padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card);color:var(--text-dim);cursor:pointer;font:inherit;transition:.16s ease;}
+  .activity-icon-option i{display:flex;align-items:center;justify-content:center;width:24px;height:24px;min-width:24px;margin:0;padding:0;font-size:20px;line-height:1;text-align:center;vertical-align:middle;color:var(--text);flex:0 0 24px;}
+  .activity-icon-option span{font-size:10px;line-height:1.35;text-align:center;}
+  .activity-symbol{display:flex;align-items:center;justify-content:center;text-align:center;}
+  .activity-symbol > .fa-icon,#activityModalIcon > .fa-icon{display:flex;align-items:center;justify-content:center;width:1em;height:1em;min-width:0;margin:0;padding:0;line-height:1;text-align:center;vertical-align:middle;flex:0 0 auto;}
+  @media(max-width:900px){.activity-icon-picker-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}}
+  .activity-icon-option:hover,.activity-icon-option.selected{border-color:var(--red);background:var(--bg-hover);color:var(--text);}
+  .activity-icon-option.selected i{color:var(--red-bright);}
+  @media(max-width:520px){.activity-icon-picker-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.activity-icon-option{min-height:68px;padding:8px 3px}.activity-icon-option i{font-size:18px}}
+  /* Precise optical centering for activity icons (picker, cards and modal). */
+  .activity-icon-option > .fa-icon,
+  .activity-symbol > .fa-icon,
+  #activityModalIcon > .fa-icon{
+    position:relative !important;
+    display:block !important;
+    box-sizing:border-box;
+    min-width:0 !important;
+    max-width:none;
+    margin:0 !important;
+    padding:0 !important;
+    line-height:1 !important;
+    text-align:center !important;
+    vertical-align:middle !important;
+  }
+  .activity-icon-option > .fa-icon{width:24px !important;height:24px !important;flex:0 0 24px !important;}
+  .activity-symbol > .fa-icon,#activityModalIcon > .fa-icon{width:100% !important;height:100% !important;flex:0 0 100% !important;}
+  .activity-icon-option > .fa-icon::before,
+  .activity-symbol > .fa-icon::before,
+  #activityModalIcon > .fa-icon::before{
+    position:absolute !important;
+    left:50% !important;
+    top:50% !important;
+    display:block !important;
+    width:auto;
+    height:auto;
+    margin:0 !important;
+    padding:0 !important;
+    line-height:1 !important;
+    transform:translate(-50%,-50%) !important;
+  }
 
   /* ---------- Daily note ---------- */
   .note-textarea{
@@ -2289,6 +2332,20 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="activityIconPickerOverlay" style="z-index:1002;">
+  <div class="modal-panel" style="max-width:1080px;width:calc(100% - 32px);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">انتخاب آیکون فعالیت</div>
+        <div class="settings-hint" id="activityIconPickerSubtitle">آیکون موردنظرت را انتخاب کن.</div>
+      </div>
+      <button class="modal-close" id="activityIconPickerClose" type="button"><i class="fa-solid fa-xmark fa-icon" aria-hidden="true"></i></button>
+    </div>
+    <div class="activity-icon-picker-grid" id="activityIconPickerGrid"></div>
+    <button class="btn secondary" id="activityIconPickerDefault" type="button" style="width:100%;margin-top:14px;">بازگشت به آیکون پیش‌فرض</button>
+  </div>
+</div>
+
 <div class="modal-overlay" id="projectModalOverlay">
   <div class="modal-panel wide" id="projectModalPanel">
     <div class="modal-header">
@@ -2341,8 +2398,12 @@
   <div class="modal-panel wide" id="activityModalPanel">
     <div class="modal-header">
       <div>
-        <div class="modal-title" id="activityModalTitle">—</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="activity-symbol" id="activityModalIcon" style="width:34px;height:34px;flex:0 0 34px;"></span>
+          <div class="modal-title" id="activityModalTitle">—</div>
+        </div>
         <div class="activity-sub" id="activityModalSubtitle">گزارش روزهای انجام فعالیت</div>
+        <button class="btn secondary small" id="activityChangeIconBtn" type="button" style="margin-top:9px;">تغییر آیکون فعالیت</button>
       </div>
       <button class="modal-close" id="activityModalClose" type="button"><i class="fa-solid fa-xmark fa-icon" aria-hidden="true"></i></button>
     </div>
@@ -2412,6 +2473,7 @@
     tasks: 'karooz.tasks.v3',
     projects: 'karooz.projects.v1',
     activities: 'karooz.activities.v1',
+    activityIcons: 'karooz.activityIcons.v1',
     categories: 'karooz.projectCategories.v1',
     projectCategories: 'karooz.projectCategories.v1',
     activityCategories: 'karooz.activityCategories.v1',
@@ -3145,6 +3207,9 @@
   let projects = load(KEYS.projects, []);
   let activities = load(KEYS.activities, ['فعالیت شخصی']);
   if(!Array.isArray(activities)) activities = [];
+  let activityIcons = load(KEYS.activityIcons, {});
+  if(!activityIcons || typeof activityIcons !== 'object' || Array.isArray(activityIcons)) activityIcons = {};
+  let activityIconPickerTarget = null;
   let addEntryMode = 'activity';
   let currentActivityModalName = null;
   let activityCalendarY = getJalaliYMD(new Date()).y;
@@ -3466,6 +3531,7 @@
       const btn = document.createElement('button'); btn.innerHTML = iconHTML('xmark'); btn.title = 'حذف';
       btn.addEventListener('click', () => {
         activities = activities.filter(a => a !== name);
+        delete activityIcons[name]; save(KEYS.activityIcons, activityIcons);
         save(KEYS.activities, activities);
         renderActivityTagList();
         renderProjectSelect();
@@ -3975,21 +4041,118 @@
     const latest = done.reduce((max,t) => Math.max(max, Number(t.completedAt || t.createdAt || 0)), 0) || null;
     return {doneDays:days.length, avgRating, latest, done};
   }
-  // Each activity receives a varied, stable icon derived from its name.
-  // This gives the grid a randomized feel without changing icons on every re-render.
-  const ACTIVITY_ICON_SET = [
-    'person-running', 'book-open', 'dumbbell', 'brain', 'heart',
-    'music', 'code', 'camera', 'leaf', 'gamepad',
-    'pen', 'bicycle', 'lightbulb', 'graduation-cap', 'futbol'
+  // فهرست بازبینی‌شده: هر گزینه یک کاربرد مشخص و غیرتکراری دارد.
+  const ACTIVITY_ICON_OPTIONS = [
+    {name:'laptop',label:'کار با لپ‌تاپ'},
+    {name:'briefcase',label:'امور کاری'},
+    {name:'house-laptop',label:'دورکاری'},
+    {name:'book-open',label:'مطالعه و کتاب‌خوانی'},
+    {name:'pencil',label:'نوشتن'},
+    {name:'book-bookmark',label:'ژورنال‌نویسی'},
+    {name:'pen-to-square',label:'ویرایش و ثبت یادداشت'},
+    {name:'graduation-cap',label:'یادگیری'},
+    {name:'language',label:'یادگیری زبان'},
+    {name:'chalkboard-user',label:'آموزش دادن'},
+    {name:'microscope',label:'پژوهش'},
+    {name:'lightbulb',label:'ایده‌پردازی'},
+    {name:'brain',label:'تمرکز و تفکر'},
+    {name:'code',label:'برنامه‌نویسی'},
+    {name:'calculator',label:'محاسبات'},
+    {name:'folder-open',label:'مرتب‌سازی فایل‌ها'},
+    {name:'calendar-days',label:'برنامه‌ریزی'},
+    {name:'list-check',label:'چک‌لیست و پیگیری کارها'},
+    {name:'bullseye',label:'پیگیری هدف‌ها'},
+    {name:'hands-praying',label:'شکرگزاری و دعا'},
+    {name:'hand-holding-heart',label:'کمک به دیگران'},
+    {name:'users',label:'وقت‌گذرانی با دوستان'},
+    {name:'handshake',label:'همکاری و کار گروهی'},
+    {name:'phone',label:'تماس تلفنی'},
+    {name:'message',label:'پیام و گفت‌وگو'},
+    {name:'envelope',label:'ایمیل'},
+    {name:'film',label:'دیدن فیلم و سریال'},
+    {name:'headphones',label:'پادکست و محتوای صوتی'},
+    {name:'music',label:'گوش‌دادن به موسیقی'},
+    {name:'camera',label:'عکاسی'},
+    {name:'palette',label:'طراحی و کار هنری'},
+    {name:'gamepad',label:'بازی و گیم'},
+    {name:'chess',label:'بازی فکری'},
+    {name:'futbol',label:'فوتبال'},
+    {name:'dumbbell',label:'تمرین ورزشی'},
+    {name:'person-running',label:'دویدن'},
+    {name:'person-walking',label:'پیاده‌روی'},
+    {name:'bicycle',label:'دوچرخه‌سواری'},
+    {name:'swimming-pool',label:'شنا'},
+    {name:'om',label:'مراقبه و آرام‌سازی'},
+    {name:'heart-pulse',label:'مراقبت از سلامتی'},
+    {name:'stethoscope',label:'مراجعه پزشکی'},
+    {name:'pills',label:'مصرف دارو'},
+    {name:'bed',label:'خواب و استراحت'},
+    {name:'shower',label:'حمام رفتن و رسیدگی شخصی'},
+    {name:'spa',label:'رسیدگی و آرامش'},
+    {name:'house',label:'کارهای خانه'},
+    {name:'broom',label:'تمیزکاری و نظافت'},
+    {name:'shirt',label:'شست‌وشوی لباس'},
+    {name:'cart-shopping',label:'خرید'},
+    {name:'utensils',label:'آشپزی و آماده‌کردن غذا'},
+    {name:'mug-hot',label:'نوشیدن چای و قهوه'},
+    {name:'glass-water',label:'آب خوردن'},
+    {name:'apple-whole',label:'تغذیه و میوه'},
+    {name:'cake-candles',label:'جشن و مناسبت'},
+    {name:'plane',label:'سفر'},
+    {name:'suitcase',label:'آماده‌کردن وسایل سفر'},
+    {name:'car',label:'رانندگی'},
+    {name:'train',label:'سفر با قطار'},
+    {name:'map-location-dot',label:'گشت‌وگذار'},
+    {name:'paw',label:'رسیدگی به حیوان خانگی'},
+    {name:'seedling',label:'رسیدگی به گیاهان'},
+    {name:'wallet',label:'مدیریت پول'},
+    {name:'piggy-bank',label:'پس‌انداز'},
+    {name:'chart-line',label:'بررسی سرمایه‌گذاری'},
+    {name:'receipt',label:'پرداخت قبض و صورتحساب'},
+    {name:'clock',label:'مدیریت زمان'},
+    {name:'stopwatch',label:'اندازه‌گیری مدت‌زمان'},
+    {name:'bell',label:'یادآوری و پیگیری'},
+    {name:'cloud-sun',label:'تفریح و بیرون‌رفتن'}
   ];
+  const LEGACY_ACTIVITY_ICON_ALIASES = {book:'book-open',terminal:'code','file-code':'code','laptop-code':'code','clipboard-list':'list-check',clapperboard:'film',tv:'film','photo-film':'film',video:'film',youtube:'film','record-vinyl':'music',bath:'shower','basket-shopping':'cart-shopping','kitchen-set':'utensils','money-bill-wave':'wallet','user-group':'users','people-group':'users'};
   function activityIconFor(name){
+    const saved = activityIcons[name];
+    if(saved){
+      const normalized = LEGACY_ACTIVITY_ICON_ALIASES[saved] || saved;
+      if(ACTIVITY_ICON_OPTIONS.some(item => item.name === normalized)) return normalized;
+    }
     const value = String(name || '');
     let hash = 2166136261;
-    for(let i = 0; i < value.length; i++){
-      hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
-    }
-    return ACTIVITY_ICON_SET[(hash >>> 0) % ACTIVITY_ICON_SET.length];
+    for(let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+    return ACTIVITY_ICON_OPTIONS[(hash >>> 0) % ACTIVITY_ICON_OPTIONS.length].name;
   }
+  function openActivityIconPicker(name){
+    activityIconPickerTarget = name;
+    const overlay = document.getElementById('activityIconPickerOverlay');
+    document.getElementById('activityIconPickerSubtitle').textContent = 'انتخاب آیکون برای «' + name + '»';
+    const grid = document.getElementById('activityIconPickerGrid');
+    grid.innerHTML = '';
+    ACTIVITY_ICON_OPTIONS.forEach(item => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'activity-icon-option' + (activityIconFor(name) === item.name ? ' selected' : '');
+      button.innerHTML = iconHTML(item.name) + '<span></span>';
+      button.querySelector('span').textContent = item.label;
+      button.addEventListener('click', () => {
+        activityIcons[name] = item.name;
+        save(KEYS.activityIcons, activityIcons);
+        closeActivityIconPicker();
+        renderActivityTagList(); renderActivitiesGrid();
+        if(currentActivityModalName === name) document.getElementById('activityModalIcon').innerHTML = iconHTML(activityIconFor(name));
+      });
+      grid.appendChild(button);
+    });
+    overlay.classList.add('open');
+  }
+  function closeActivityIconPicker(){
+    document.getElementById('activityIconPickerOverlay').classList.remove('open');
+    activityIconPickerTarget = null;
+  }
+
 
   function renderActivitiesGrid(){
     const grid = document.getElementById('activityGrid');
@@ -4027,6 +4190,7 @@
     activityCalendarY = getJalaliYMD(new Date()).y;
     activityCalendarM = getJalaliYMD(new Date()).m;
     document.getElementById('activityModalTitle').textContent = name;
+    document.getElementById('activityModalIcon').innerHTML = iconHTML(activityIconFor(name));
     renderActivityCalendar();
     document.getElementById('activityModalOverlay').classList.add('open');
   }
@@ -5521,6 +5685,10 @@
     renderActivityTagList();renderProjectSelect();renderActivitiesGrid();
   });
   document.getElementById('newActivityInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('addActivityBtn').click();}});
+  document.getElementById('activityIconPickerClose').addEventListener('click', closeActivityIconPicker);
+  document.getElementById('activityIconPickerOverlay').addEventListener('click', e => { if(e.target.id === 'activityIconPickerOverlay') closeActivityIconPicker(); });
+  document.getElementById('activityIconPickerDefault').addEventListener('click', () => { if(!activityIconPickerTarget) return; const name = activityIconPickerTarget; delete activityIcons[name]; save(KEYS.activityIcons, activityIcons); closeActivityIconPicker(); renderActivityTagList(); renderActivitiesGrid(); if(currentActivityModalName === name) document.getElementById('activityModalIcon').innerHTML = iconHTML(activityIconFor(name)); });
+  document.getElementById('activityChangeIconBtn').addEventListener('click', () => { if(currentActivityModalName) openActivityIconPicker(currentActivityModalName); });
   document.getElementById('activityModalClose').addEventListener('click',closeActivityModal);
   document.getElementById('activityModalOverlay').addEventListener('click',e=>{if(e.target.id==='activityModalOverlay')closeActivityModal();});
   document.getElementById('activityPrevMonth').addEventListener('click',()=>shiftActivityMonth(-1));
@@ -6504,7 +6672,7 @@
   syncWorkSettingsUI();
 
   /* ---------------- Update check (بررسی نسخه‌ی جدید از GitHub) ---------------- */
-  const APP_VERSION = '1.29.0';                 // اصلاحات رابط کاربری و آیکون‌ها
+  const APP_VERSION = '1.30.0';                 // انتخاب آیکون اختصاصی برای فعالیت‌ها
   const UPDATE_REPO = 'abol0fazl/Karooz';
   const UPDATE_KEY = 'karooz.update.v1';        // وضعیت چک (فقط روی همین دستگاه؛ داخل پشتیبان نمی‌رود)
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;      // حداکثر هر ۶ ساعت یک بار چک خودکار
